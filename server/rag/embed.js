@@ -1,5 +1,3 @@
-// Two interchangeable embedders. Chunks store the embedder name, so a query is only ever
-// compared with chunks made by the same one.
 const STOPWORDS = new Set('a an and are as at be by for from in is it its of on or the this that to with must not'.split(' '));
 const DIM = 256;
 
@@ -8,8 +6,6 @@ function hashToken(token) {
   for (let i = 0; i < token.length; i++) h = Math.imul(h ^ token.charCodeAt(i), 16777619);
   return (h >>> 0) % DIM;
 }
-
-/** Deterministic bag-of-words vectors. No download, used by the tests and as the offline fallback. */
 export const hashEmbedder = {
   name: 'hash-bow-256',
   async embed(text) {
@@ -22,7 +18,6 @@ export const hashEmbedder = {
 };
 
 let pipePromise;
-/** all-MiniLM-L6-v2 run locally with @xenova/transformers (about 90 MB, downloaded on first use). */
 export const transformersEmbedder = {
   name: 'xenova-all-MiniLM-L6-v2',
   async embed(text) {
@@ -35,7 +30,6 @@ export const transformersEmbedder = {
   }
 };
 
-/** Tries the real model once; if it cannot load (offline, blocked), falls back with a warning. */
 export async function defaultEmbedder() {
   try {
     await transformersEmbedder.embed('warm up');
