@@ -29,7 +29,7 @@ SchemeCheck checks an application before it is submitted.
 
 > **Design principle:** the rules engine decides; the AI only explains. The LLM can never change a verdict. This keeps eligibility decisions deterministic, testable and auditable.
 
-Architecture and user journey: [`docs/02-design.md`](docs/02-design.md), and the AI details in [`docs/ai-design-note.md`](docs/ai-design-note.md).
+Architecture and user journey: [`docs/02-design.md`](docs/02-design.md), the AI details in [`docs/ai-design-note.md`](docs/ai-design-note.md), and how we directed and checked AI-assisted building in [`docs/ai-working-practice.md`](docs/ai-working-practice.md).
 
 ```
 React form ─► Express API ─► Zod validation ──fail──► 400 + field errors
@@ -211,7 +211,7 @@ server/
   mocks/           identityRegistry.json (synthetic)
   tests/           Vitest + Supertest
 data/policies/     fictional scheme policy texts (RAG source)
-docs/              01-problem-framing.md, 02-design.md, ai-design-note.md, 04-test-summary.md, 05-evaluation.md, diagrams/
+docs/              01-problem-framing.md, 02-design.md, ai-design-note.md, ai-working-practice.md, 04-test-summary.md, 05-evaluation.md, diagrams/
 explainer.html     walk-through of every part of the code
 .env.example
 .gitignore
