@@ -6,21 +6,13 @@ import { checkSchema, fieldErrors } from '../validation/schemas.js';
 import { DOCUMENT_LABELS, SCHEMES, evaluate, getScheme } from '../rules/engine.js';
 import { explain } from '../rag/explain.js';
 
+
 const registry = JSON.parse(readFileSync(new URL('../mocks/identityRegistry.json', import.meta.url), 'utf8'));
 const samples = JSON.parse(readFileSync(new URL('../mocks/samples.json', import.meta.url), 'utf8'));
 
-const toDto = (doc) => ({
-  id: String(doc._id),
-  schemeId: doc.schemeId,
-  applicant: doc.applicant,
-  documents: doc.documents,
-  verdict: doc.verdict,
-  status: doc.status,
-  reasons: doc.reasons,
-  explanation: doc.explanation,
-  createdAt: doc.createdAt,
-  submittedAt: doc.submittedAt ?? null
-});
+
+
+
 
 export function applicationsRouter({ embedder, llm, now = () => new Date() }) {
   const r = Router();
@@ -39,6 +31,7 @@ export function applicationsRouter({ embedder, llm, now = () => new Date() }) {
     res.json(docs.map(toDto));
   });
 
+  
   r.get('/applications/:id', async (req, res) => {
     if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ error: 'Invalid application id' });
     const doc = await Application.findById(req.params.id).lean();
@@ -78,6 +71,7 @@ export function applicationsRouter({ embedder, llm, now = () => new Date() }) {
     res.status(201).json(toDto(doc));
   });
 
+  
   r.post('/applications/:id/submit', async (req, res) => {
     if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ error: 'Invalid application id' });
     const doc = await Application.findById(req.params.id);
