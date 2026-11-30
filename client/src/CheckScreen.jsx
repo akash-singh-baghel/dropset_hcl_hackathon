@@ -111,13 +111,7 @@ export default function CheckScreen({ catalog, onOpenSaved }) {
     }
   }
 
-  function loadSample(sample) {
-    setForm(fromSample(sample.application));
-    setFlash((n) => n + 1);
-    setErrors({});
-    setFormError(null);
-    setResult(null);
-  }
+ 
 
   const showCertDate = form.documents.includes('income_certificate');
   const steps = [
