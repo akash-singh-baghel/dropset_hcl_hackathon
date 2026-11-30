@@ -6,10 +6,20 @@ import { cosine } from './embed.js';
  * Brute force on purpose: a few hundred chunks do not need a vector index.
  */
 export async function retrieve(embedder, schemeId, query, k = 2) {
-  const chunks = await PolicyChunk.find({ schemeId, embedder: embedder.name }).lean();
-  const q = await embedder.embed(query);
-  return chunks
-    .map((c) => ({ clauseId: c.clauseId, text: c.text, score: cosine(q, c.embedding) }))
-    .sort((a, b) => b.score - a.score)
-    .slice(0, k);
+  const chunks = await PolicyChunk.find({
+    schemeId,
+    embedder: embedder.name,
+  }).lean();
+
+  const queryEmbedding = await embedder.embed(query);
+
+  const rankedChunks = chunks.map((chunk) => ({
+    clauseId: chunk.clauseId,
+    text: chunk.text,
+    score: cosine(queryEmbedding, chunk.embedding),
+  }));
+
+  rankedChunks.sort((first, second) => second.score - first.score);
+
+  return rankedChunks.slice(0, k);
 }
