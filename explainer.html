@@ -62,6 +62,7 @@ svg .mut{fill:var(--muted);font-size:12px}
   <a href="#run">Run it</a>
   <a href="#status">Implemented vs simulated</a>
   <a href="#todo">Not done yet</a>
+  <a href="#docs">Documents</a>
 </nav>
 
 <main>
@@ -280,11 +281,22 @@ npm test                  # server tests, no MongoDB or API key needed</code></p
 
 <h2 id="todo">Not done yet</h2>
 <ul>
-<li>The README still has items to fix: it names Grok, Gemini and Claude, it has a placeholder clone URL, and it links to doc names that do not exist yet (<code>docs/01-problem-framing.md</code>, <code>docs/02-design.md</code>).</li>
-<li>The docs folder is empty: problem framing, design, parked problems and an AI design note are still to be written.</li>
-<li>No prompt-injection test against a live model, no UI tests, no authentication.</li>
-<li>Nothing has been pushed to GitHub yet.</li>
+<li>No evaluation against the live Gemini model, so real wording quality and failure rates are unknown.</li>
+<li>No automated UI tests and no authentication.</li>
+<li>The README lists members as "Saransh Yadav, Akash Singh Baghel, Bharat". The submission rules ask for full names, and Bharat has no surname yet.</li>
+<li>The <code>hackathon-final</code> tag has not been created. It should be set on the last commit just before the cutoff.</li>
 </ul>
+
+<h2 id="docs">Documents in <code>docs/</code></h2>
+<table>
+<thead><tr><th>File</th><th>What it holds</th></tr></thead>
+<tbody>
+<tr><td><code>01-problem-framing.md</code></td><td>Three candidate problems, the selected one and why, evidence labelled as Given, Assumption or Hypothesis, and the parked problems with next steps. Tagged <code>stage1-complete</code></td></tr>
+<tr><td><code>02-design.md</code></td><td>Journey, components, data model, AI design, decisions and alternatives. Tagged <code>stage2-complete</code></td></tr>
+<tr><td><code>diagrams/architecture.svg</code></td><td>The architecture diagram</td></tr>
+<tr><td><code>ai-design-note.md</code></td><td>Model, prompt and context, guardrails, what was and was not evaluated, known failure modes</td></tr>
+<tr><td><code>04-test-summary.md</code></td><td>What was tested, what passed, issues found, what is not tested</td></tr>
+</tbody></table>
 </main>
 </div>
 </body>
