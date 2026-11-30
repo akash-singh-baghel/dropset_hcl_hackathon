@@ -11,7 +11,18 @@ const registry = JSON.parse(readFileSync(new URL('../mocks/identityRegistry.json
 const samples = JSON.parse(readFileSync(new URL('../mocks/samples.json', import.meta.url), 'utf8'));
 
 
-
+const toDto = (doc) => ({
+  id: String(doc._id),
+  schemeId: doc.schemeId,
+  applicant: doc.applicant,
+  documents: doc.documents,
+  verdict: doc.verdict,
+  status: doc.status,
+  reasons: doc.reasons,
+  explanation: doc.explanation,
+  createdAt: doc.createdAt,
+  submittedAt: doc.submittedAt ?? null
+});
 
 
 export function applicationsRouter({ embedder, llm, now = () => new Date() }) {
