@@ -44,6 +44,13 @@ React form ─► Express API ─► Zod validation ──fail──► 400 + fi
                          Save application + status (MongoDB)
 ```
 
+### What else the app does
+- **Two simulated roles.** Applicants continue without a PIN and see only their own checks. A reviewer signs in with a demo PIN (`REVIEWER_PIN`, default `review-demo`) and sees a read-only queue of submitted applications. This is a clearly labelled simulation, not real authentication (see limitations).
+- **Fix and recheck.** Each fixable finding has a button (tick the missing document, or jump to the field). Editing the form marks the result out of date and blocks submitting until it is checked again. Rechecks of the same person and scheme are saved as versions, and the saved list shows what was fixed since the last check.
+- **English and Hindi** for the interface and the findings. The AI wording and policy excerpts stay in English and are labelled as such.
+- **Read aloud, print or save as PDF, copy a summary** on each result; **undo** after Clear; **keyboard shortcuts** (press `?`); light, dark or automatic theme.
+- **Safety:** per-client rate limits (a stricter one on checks), and a request log that records only method, path, status, time and role.
+
 ## 3. Technology stack
 | Layer | Technology |
 |---|---|
@@ -69,7 +76,9 @@ npm run ingest              # chunks and embeds the policy docs in data/policies
 npm run dev                 # API on http://localhost:3000 (change with PORT in .env), UI on http://localhost:5173
 ```
 
-**Run the tests** (no MongoDB or API key needed; they use an in-memory database and a mocked LLM):
+Useful extras: `npm run reset-demo` clears saved applications, reloads the policy text and seeds three submitted applications for the reviewer view. `npm run evaluate` regenerates `docs/05-evaluation.md`.
+
+**Run the tests** (123 in total: 106 server and 23 UI; no MongoDB or API key needed, they use an in-memory database, a fake API and a mocked LLM):
 ```bash
 npm test
 ```
@@ -80,6 +89,7 @@ npm test
 ```
 PORT=3000
 MONGO_URI=mongodb://localhost:27017/schemecheck
+REVIEWER_PIN=review-demo   # demo only
 GEMINI_API_KEY=your-key-here   # optional; leave empty for template mode
 GEMINI_MODEL=gemini-3.8-flash
 ```
@@ -109,10 +119,13 @@ GEMINI_MODEL=gemini-3.8-flash
 
 ## 7. Known limitations
 - **Not legal or official advice.** The fictional schemes do not reflect any real scheme's full rules.
+- **The check on the AI's wording is a pattern match.** It rejects replies that say "approved" on a not-ready application, add links, or use wrong reason codes, but it cannot catch every misleading phrasing (for example "you are all set" on a not-ready application; this is a tested, known miss). The verdict and the policy citations always come from the rules, never from the model.
 - **The LLM can still phrase things poorly.** It never changes the verdict, but an explanation may be imperfect. Citations are shown so users can check the source text.
 - **Retrieval is brute-force cosine similarity**, which is fine for a few hundred chunks. A larger corpus would need a vector index (for example MongoDB Atlas Vector Search).
 - **English only.** There is no multilingual or voice support, even though target users would benefit from it.
-- **No authentication.** Anyone with the URL can create and view applications. A real deployment would need accounts and role-based access.
+- **Simulated sign-in only.** Roles are separated by a signed token, the applicant role needs no credentials and the reviewer PIN is a shared demo value. There are no real accounts, no password handling, no lockout and sessions reset when the server restarts. A real deployment would use an identity provider.
+- **Rate limits are kept in memory,** so they reset on restart and are not shared across several server processes.
+- **Hindi covers the interface and findings only.** AI wording and policy excerpts stay in English, and the Hindi text has not been reviewed by a native speaker.
 - **No document checks.** We trust the applicant's ticked checklist; there is no OCR or check that a document is genuine.
 - The first `npm run ingest` downloads the embedding model (about 90 MB).
 
@@ -131,6 +144,10 @@ GEMINI_MODEL=gemini-3.8-flash
 | Applicant text in the name field never reaches the LLM prompt, and a reply that contradicts the verdict is rejected | Off-path (prompt injection) |
 | LLM output that is not JSON, has wrong codes or contains a link is rejected | Off-path (unsafe output) |
 | Name with different case and punctuation still matches | Off-path (ambiguous input) |
+| Applicants see only their own checks; reviewers see only submitted ones and cannot check or submit; forged, expired and PIN-less tokens are refused | Access control |
+| A client over the rate limit gets 429 and others are unaffected; the request log never holds a body | Safety |
+| 20 evaluation cases (edges, combinations, ambiguity) and 19 recorded AI replies | Evaluation, see `docs/05-evaluation.md` |
+| Fix buttons, stale results blocking submit, undo, shortcuts, Hindi, history of rechecks, sign-in | UI |
 
 ## 9. Repository layout
 ```
@@ -143,7 +160,7 @@ server/
   mocks/           identityRegistry.json (synthetic)
   tests/           Vitest + Supertest
 data/policies/     fictional scheme policy texts (RAG source)
-docs/              01-problem-framing.md, 02-design.md, ai-design-note.md, 04-test-summary.md, diagrams/
+docs/              01-problem-framing.md, 02-design.md, ai-design-note.md, 04-test-summary.md, 05-evaluation.md, diagrams/
 explainer.html     walk-through of every part of the code
 .env.example
 .gitignore

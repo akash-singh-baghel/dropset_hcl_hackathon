@@ -56,6 +56,7 @@ svg .mut{fill:var(--muted);font-size:12px}
   <a href="#guardrails">AI guardrails</a>
   <a href="#data">Data and models</a>
   <a href="#api">API routes</a>
+  <a href="#access">Sessions and roles</a>
   <a href="#client">React client</a>
   <a href="#design">Design decisions</a>
   <a href="#tests">Tests</a>
@@ -219,6 +220,22 @@ svg .mut{fill:var(--muted);font-size:12px}
 <p><code>createApp({ embedder, llm, now })</code> in <code>app.js</code> is a factory so tests can inject a fake LLM, the hash embedder and a fixed clock. It also sets basic security headers, limits request bodies to 20 KB, returns safe error messages (never stack traces), and serves the built client from <code>client/dist</code> when present. <code>index.js</code> connects to MongoDB, picks the embedder and LLM, and starts the server.</p>
 <p>Submit is enforced on the server, not only hidden in the UI: a tampered client still gets a 409 for a not-ready application.</p>
 
+<h2 id="access">Sessions, roles and limits</h2>
+<p class="path">server/auth.js · server/middleware.js · server/routes/applications.js</p>
+<p>The sign-in is a <strong>simulation</strong>, clearly labelled in the app. <code>POST /api/session</code> gives an <em>applicant</em> an anonymous signed token with no credentials, and gives a <em>reviewer</em> one only for the right <code>REVIEWER_PIN</code>. The token is an HMAC-signed payload (role, a random client id, expiry after 8 hours), so a client cannot invent a role. Every application route checks it:</p>
+<table>
+<thead><tr><th>Route</th><th>Applicant</th><th>Reviewer</th></tr></thead>
+<tbody>
+<tr><td><code>POST /applications/check</code></td><td>yes</td><td>403</td></tr>
+<tr><td><code>POST /applications/:id/submit</code></td><td>own only (404 otherwise)</td><td>403</td></tr>
+<tr><td><code>GET /applications</code></td><td>own checks</td><td>submitted ones only</td></tr>
+<tr><td><code>GET /applications/:id</code></td><td>own only</td><td>submitted only</td></tr>
+<tr><td><code>GET /applications/:id/history</code></td><td>own only</td><td>403</td></tr>
+</tbody></table>
+<p><strong>Versions:</strong> each check stores a <code>caseKey</code> (scheme, last four ID digits, date of birth) and a version number. A recheck of the same person and scheme becomes version 2, and the history endpoint lets the saved list show what was fixed.</p>
+<p><strong>Rate limits</strong> (<code>middleware.js</code>): 240 requests a minute per client and 20 checks a minute, keyed by the session id (or address when signed out). Over the limit gives 429 and a <code>Retry-After</code> header. They are in memory only. <strong>Request log:</strong> one line with method, path, status, time and role; no bodies and no addresses.</p>
+<p><strong>Scripts:</strong> <code>npm run evaluate</code> writes <code>docs/05-evaluation.md</code> from 20 cases and 19 recorded replies. <code>npm run reset-demo</code> clears applications, reloads policy text and seeds three submitted applications for the reviewer view. <code>server/services/check.js</code> is the one function both the API and the reset script use to run and save a check.</p>
+
 <h2 id="client">React client</h2>
 <p class="path">client/src/</p>
 <table>
@@ -230,6 +247,10 @@ svg .mut{fill:var(--muted);font-size:12px}
 <tr><td><code>SavedScreen.jsx</code></td><td>Table of saved applications with result and status. Rows expand to show findings. Loading, error and empty states</td></tr>
 <tr><td><code>api.js</code></td><td>fetch wrapper. <code>ApiError</code> carries the server's field errors</td></tr>
 <tr><td><code>LiveRules.jsx</code></td><td>The "rules at a glance" panel. Each row (age, income, residency, documents, certificate) flips between idle, met, not met and partly met as the form is filled in. These are quick hints from the scheme limits; the server's full check also looks the person up in the registry</td></tr>
+<tr><td><code>SignIn.jsx</code>, <code>session.js</code></td><td>The simulated sign-in screen (applicant, or reviewer with a PIN). The token is kept in sessionStorage, so closing the tab signs out. A 401 from any call returns to this screen</td></tr>
+<tr><td><code>i18n.jsx</code>, <code>LangToggle.jsx</code></td><td>English and Hindi. Findings are translated from the reason code and its numbers, so no extra server call. AI wording and policy text stay English and are labelled</td></tr>
+<tr><td><code>Toast.jsx</code>, <code>Shortcuts.jsx</code></td><td>The undo toast after Clear, and the keyboard shortcut dialog (press ?)</td></tr>
+<tr><td><code>ThemeToggle.jsx</code></td><td>Light, Dark or Auto (follow the device) switch at the bottom of the sidebar. The choice is saved in the browser and applied before the page paints, so there is no flash. Auto removes the override and the stylesheet follows <code>prefers-color-scheme</code></td></tr>
 <tr><td><code>format.js</code>, <code>Icons.jsx</code></td><td>Date and number formatting, verdict labels, the drawn icons and product mark</td></tr>
 <tr><td><code>styles.css</code></td><td>All styling, built on design tokens in <code>:root</code></td></tr>
 </tbody></table>
@@ -256,21 +277,24 @@ svg .mut{fill:var(--muted);font-size:12px}
   </ul>
   Everything above is switched off or reduced under <code>prefers-reduced-motion</code>.</li>
 <li><strong>Browser surfaces themed:</strong> text selection, caret colour, scrollbars and focus rings use the palette. Dark mode follows the system setting.</li>
+<li><strong>Extras:</strong> results that are not ready have a "Copy summary to share" button (a volunteer can paste it into a message). The saved table has filter buttons with counts for All, Ready, Not ready and Not eligible.</li>
 <li><strong>Screen sizes:</strong> below 1180px the result sits under the form and scrolls into view after a check; below 900px the sidebar folds into a top bar; below 640px the form is one column. When a check is rejected, focus jumps to the first invalid field.</li>
 </ul>
 <p>The taste-skill linter and inspector (app mode) report 0 failures and 0 warnings on the built client at 1440, 768 and 390 pixels. The inspector needs Node 22, which is installed separately from the Node 20 used by the project.</p>
 
 <h2 id="tests">Tests</h2>
 <p class="path">server/tests/</p>
-<p>50 tests, all passing. The API tests start an in-memory MongoDB (<code>mongodb-memory-server</code>, which downloads a MongoDB binary once) and a fixed clock of 30 Nov 2026, so results never depend on the day the tests run.</p>
+<p>129 tests, all passing: 106 on the server and 23 on the UI. The API tests start an in-memory MongoDB (<code>mongodb-memory-server</code>, which downloads a MongoDB binary once) and a fixed clock of 30 Nov 2026, so results never depend on the day the tests run.</p>
 <table>
 <thead><tr><th>File</th><th>Covers</th></tr></thead>
 <tbody>
 <tr><td><code>engine.test.js</code></td><td>Ready, missing document, income over and exactly at the limit, unknown ID, name mismatch, expired certificate, ineligible outranking fixable, age edge cases, scholarship upper age</td></tr>
 <tr><td><code>rag.test.js</code></td><td>For every reason code in every scheme, the top retrieval hit is the mapped clause. Retrieval never crosses schemes</td></tr>
+<tr><td><code>aiReplies.test.js</code></td><td>20 recorded model replies run through the production verification: good ones, fenced JSON, and bad ones (not JSON, wrong or missing codes, verdict contradictions, links, over-long). Two misleading replies that slip through are listed as a tested known limitation</td></tr>
+<tr><td><code>client/src/App.test.jsx</code></td><td>14 UI tests in a simulated browser against a fake API: the check and submit flow, error and focus handling, live hints, the stepper, keyboard use of tiles and documents, and the saved table</td></tr>
 <tr><td><code>api.test.js</code></td><td>Full check then submit flow, 409 on a non-ready submit, ID not in the registry, 8 kinds of invalid input, extra fields, bad JSON, 404/400 ids, and the AI guardrails (valid AI output used, LLM failure, non-JSON, wrong codes, prompt injection, a link in the output, no LLM call when nothing needs explaining)</td></tr>
 </tbody></table>
-<div class="note"><p><strong>Not yet tested:</strong> a real Gemini call (tests use a fake LLM), the React screens (checked by eye and by the design inspector, no automated UI tests), and the real embedding model inside the test suite (tests use the hash embedder, though a manual run with the real model returned the expected clauses).</p></div>
+<div class="note"><p><strong>Not yet tested:</strong> a real Gemini call (tests use a fake LLM), a real screen reader, and the real embedding model inside the test suite (tests use the hash embedder, though a manual run with the real model returned the expected clauses).</p></div>
 
 <h2 id="run">Run it</h2>
 <pre><code>npm install               # root, client and server together
@@ -296,7 +320,9 @@ npm test                  # server tests, no MongoDB or API key needed</code></p
 <h2 id="todo">Not done yet</h2>
 <ul>
 <li>No evaluation against the live Gemini model, so real wording quality and failure rates are unknown.</li>
-<li>No automated UI tests and no authentication.</li>
+<li>No real screen-reader test (axe-core and keyboard checks pass). Sign-in is a simulation: there are no real accounts, and the reviewer PIN is a shared demo value.</li>
+<li>The Hindi text has not been reviewed by a native speaker.</li>
+<li>The check on AI wording is a pattern match and can miss misleading phrasing. The verdict and citations never come from the model.</li>
 <li>The README lists members as "Saransh Yadav, Akash Singh Baghel, Bharat". The submission rules ask for full names, and Bharat has no surname yet.</li>
 <li>The <code>hackathon-final</code> tag has not been created. It should be set on the last commit just before the cutoff.</li>
 </ul>

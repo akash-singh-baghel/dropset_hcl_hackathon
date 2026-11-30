@@ -50,11 +50,16 @@ Diagram: [`diagrams/architecture.svg`](diagrams/architecture.svg).
 | Store last four ID digits | Store the full ID | The app never needs the full number after the check |
 | Mock registry and ticked documents | Real integrations and uploads | Out of scope. Clearly labelled as simulated |
 
+## Access (simulated)
+The hackathon brief asks teams to say how access is handled and allows a clearly identified simulation of identity. The app has two roles behind a signed session token: an **applicant** (anonymous, sees only their own checks, can check and submit) and a **reviewer** (needs a demo PIN, read-only, sees only submitted applications). The server enforces this on every route; the UI only hides what a role cannot use. This is a simulation: there are no accounts or passwords.
+
 ## Security and privacy
 - Strict input schema, name character whitelist, 20 KB body limit, safe error messages.
+- Signed session tokens (HMAC), 8 hour expiry, role checks on the server, ownership checks so one applicant cannot read another's checks.
+- Rate limits per client, stricter on checks. Request log without bodies or addresses.
 - Secrets only in `.env` (ignored by git); `.env.example` has placeholders.
 - Synthetic data only.
-- No authentication in the prototype (known limitation).
+- Sign-in is simulated, not real authentication (known limitation).
 
 ## Test approach
 Unit tests for every rule and boundary; API tests for the full flow with an in-memory database; retrieval tests that the right clause comes back for every reason code; AI guardrail tests with a fake LLM covering failure, bad output, contradiction, an added link and prompt injection. See [`04-test-summary.md`](04-test-summary.md).
