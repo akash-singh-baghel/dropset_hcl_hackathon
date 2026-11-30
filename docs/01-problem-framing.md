@@ -3,7 +3,8 @@
 Labels used throughout: **Given** (in the challenge brief), **Researched** (backed by a source we found), **Assumption** (chosen for this exercise), **Hypothesis** (we believe it, but it needs validation). We did not research external sources during the hackathon, so nothing below is labelled Researched.
 
 ## Sector assumption
-**Assumption:** a public welfare-benefits office (pensions, scholarships, subsidies) serving individual applicants. The organisation, schemes and people are fictional. The three schemes in the prototype are invented and only loosely modelled on the kind of criteria such schemes usually have.
+**Assumption:** a public welfare-benefits office (pensions, scholarships, subsidies) serving individual applicants. The organisation, schemes and people are fictional. The three schemes in the prototype are invented and only loosely modelled on the kind of criteria such schemes usually have.Rules assumed because of the sector: an age band, an income ceiling, a minimum residency period, a fixed list of required documents, an income certificate that expires after 365 days, and an identity check against a registry.
+
 
 
 ## Candidate problems
