@@ -1,9 +1,15 @@
-const RETRYABLE = new Set([429, 500, 502, 503, 504]);
+const RETRYABLE = new Set([500, 502, 503, 504]);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-/** Minimal Gemini REST client. Returns null when no key is set, which selects template mode. */
-export function createGeminiClient({ apiKey, model = 'gemini-3.8-flash', timeoutMs = 6_000, retries = 1 } = {}) {
+/**
+ * Minimal Gemini REST client. Returns null when no key is set, which selects template mode.
+ *
+ * Quota matters: the free tier allows only a few calls a day, so identical prompts are answered from a
+ * small in-memory cache, and a "quota used up" reply is never retried (retrying cannot help).
+ */
+export function createGeminiClient({ apiKey, model = 'gemini-3.8-flash', timeoutMs = 6_000, retries = 1, cacheSize = 200 } = {}) {
   if (!apiKey) return null;
+  const cache = new Map();
 
   async function once(prompt) {
     const res = await fetch(
@@ -19,8 +25,12 @@ export function createGeminiClient({ apiKey, model = 'gemini-3.8-flash', timeout
       }
     );
     if (!res.ok) {
-      const err = new Error(`LLM request failed with status ${res.status}`);
-      err.retryable = RETRYABLE.has(res.status);
+      const body = await res.json().catch(() => ({}));
+      const message = String(body?.error?.message ?? '');
+      const quota = res.status === 429 && /quota|billing/i.test(message);
+      const err = new Error(quota ? 'AI quota used up for now (Google free tier limit)' : `LLM request failed with status ${res.status}`);
+      // A per-minute 429 can clear in a moment; a daily quota cannot, so do not spend a retry on it.
+      err.retryable = quota ? false : RETRYABLE.has(res.status) || res.status === 429;
       throw err;
     }
     const data = await res.json();
@@ -31,11 +41,14 @@ export function createGeminiClient({ apiKey, model = 'gemini-3.8-flash', timeout
 
   return {
     name: model,
-    // Busy or slow responses are common on shared model capacity, so retry a couple of times before giving up.
     async generate(prompt) {
+      if (cache.has(prompt)) return cache.get(prompt);
       for (let attempt = 0; ; attempt++) {
         try {
-          return await once(prompt);
+          const text = await once(prompt);
+          if (cache.size >= cacheSize) cache.delete(cache.keys().next().value);
+          cache.set(prompt, text);
+          return text;
         } catch (err) {
           const retryable = err.retryable ?? err.name === 'TimeoutError';
           if (!retryable || attempt >= retries) throw err;

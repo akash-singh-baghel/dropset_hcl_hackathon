@@ -2,14 +2,11 @@ import { readFileSync } from 'node:fs';
 import { Router } from 'express';
 import mongoose from 'mongoose';
 import { Application } from '../models/index.js';
+import { runCheck } from '../services/check.js';
 import { checkSchema, fieldErrors } from '../validation/schemas.js';
-import { DOCUMENT_LABELS, SCHEMES, evaluate, getScheme } from '../rules/engine.js';
-import { explain } from '../rag/explain.js';
+import { DOCUMENT_LABELS, SCHEMES, getScheme } from '../rules/engine.js';
 
-
-const registry = JSON.parse(readFileSync(new URL('../mocks/identityRegistry.json', import.meta.url), 'utf8'));
 const samples = JSON.parse(readFileSync(new URL('../mocks/samples.json', import.meta.url), 'utf8'));
-
 
 const toDto = (doc) => ({
   id: String(doc._id),
@@ -18,39 +15,61 @@ const toDto = (doc) => ({
   documents: doc.documents,
   verdict: doc.verdict,
   status: doc.status,
+  version: doc.version ?? 1,
   reasons: doc.reasons,
   explanation: doc.explanation,
   createdAt: doc.createdAt,
   submittedAt: doc.submittedAt ?? null
 });
 
-
-export function applicationsRouter({ embedder, llm, now = () => new Date() }) {
+export function applicationsRouter({ embedder, llm, auth, now = () => new Date() }) {
   const r = Router();
+  const badId = (req, res) => !mongoose.isValidObjectId(req.params.id) && res.status(400).json({ error: 'Invalid application id' });
 
+  // Reference data holds no personal information, so it needs no session.
   r.get('/schemes', (_req, res) => {
-    res.json({
-      documents: DOCUMENT_LABELS,
-      schemes: SCHEMES.map(({ clauses, ...s }) => s)
-    });
+    res.json({ documents: DOCUMENT_LABELS, schemes: SCHEMES.map(({ clauses, ...s }) => s) });
   });
-
   r.get('/samples', (_req, res) => res.json(samples));
 
-  r.get('/applications', async (_req, res) => {
-    const docs = await Application.find().sort({ createdAt: -1 }).limit(50).lean();
+  r.post('/session', (req, res) => {
+    const { role, pin } = req.body ?? {};
+    if (role === 'applicant') return res.status(201).json(auth.issue('applicant'));
+    if (role === 'reviewer') {
+      if (!auth.pinOk(pin)) return res.status(403).json({ error: 'That PIN is not right' });
+      return res.status(201).json(auth.issue('reviewer'));
+    }
+    res.status(400).json({ error: 'Role must be applicant or reviewer' });
+  });
+
+  // Applicants see their own checks. Reviewers see what has been submitted, read-only.
+  r.get('/applications', auth.need('applicant', 'reviewer'), async (req, res) => {
+    const filter = req.session.role === 'reviewer' ? { status: 'submitted' } : { ownerId: req.session.cid };
+    const docs = await Application.find(filter).sort({ createdAt: -1 }).limit(50).lean();
     res.json(docs.map(toDto));
   });
 
-  
-  r.get('/applications/:id', async (req, res) => {
-    if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ error: 'Invalid application id' });
+  r.get('/applications/:id', auth.need('applicant', 'reviewer'), async (req, res) => {
+    if (badId(req, res)) return;
     const doc = await Application.findById(req.params.id).lean();
-    if (!doc) return res.status(404).json({ error: 'Application not found' });
+    const visible = doc && (req.session.role === 'reviewer' ? doc.status === 'submitted' : doc.ownerId === req.session.cid);
+    if (!visible) return res.status(404).json({ error: 'Application not found' });
     res.json(toDto(doc));
   });
 
-  r.post('/applications/check', async (req, res) => {
+  // Every earlier check of the same person and scheme, oldest first, so a recheck can show what changed.
+  r.get('/applications/:id/history', auth.need('applicant'), async (req, res) => {
+    if (badId(req, res)) return;
+    const doc = await Application.findById(req.params.id).lean();
+    if (!doc || doc.ownerId !== req.session.cid) return res.status(404).json({ error: 'Application not found' });
+    const versions = await Application.find({ ownerId: doc.ownerId, caseKey: doc.caseKey }).sort({ createdAt: 1 }).lean();
+    res.json(versions.map((v) => ({
+      id: String(v._id), version: v.version ?? 1, verdict: v.verdict, status: v.status, createdAt: v.createdAt,
+      reasons: v.reasons.map(({ code, docId, params, message, fix }) => ({ code, docId, params, message, fix }))
+    })));
+  });
+
+  r.post('/applications/check', auth.need('applicant'), async (req, res) => {
     const parsed = checkSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: 'Check the highlighted fields', fields: fieldErrors(parsed.error) });
     const input = parsed.data;
@@ -60,33 +79,14 @@ export function applicationsRouter({ embedder, llm, now = () => new Date() }) {
     const unknownDoc = input.documents.find((d) => !(d in DOCUMENT_LABELS));
     if (unknownDoc) return res.status(400).json({ error: 'Check the highlighted fields', fields: { documents: 'Unknown document type' } });
 
-    const identity = registry.find((p) => p.nationalId === input.nationalId) ?? null;
-    const { verdict, reasons } = evaluate(scheme, { ...input, documents: [...new Set(input.documents)] }, identity, now());
-    const explanation = await explain({ scheme, verdict, reasons, embedder, llm });
-
-    const doc = await Application.create({
-      schemeId: scheme.id,
-      applicant: {
-        name: input.name,
-        idLast4: input.nationalId.slice(-4),
-        dateOfBirth: input.dateOfBirth,
-        annualIncome: input.annualIncome,
-        residencyYears: input.residencyYears
-      },
-      documents: [...new Set(input.documents)],
-      incomeCertificateIssuedOn: input.incomeCertificateIssuedOn ?? undefined,
-      verdict,
-      reasons,
-      explanation
-    });
+    const doc = await runCheck({ scheme, input, ownerId: req.session.cid, embedder, llm, now });
     res.status(201).json(toDto(doc));
   });
 
-  
-  r.post('/applications/:id/submit', async (req, res) => {
-    if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ error: 'Invalid application id' });
+  r.post('/applications/:id/submit', auth.need('applicant'), async (req, res) => {
+    if (badId(req, res)) return;
     const doc = await Application.findById(req.params.id);
-    if (!doc) return res.status(404).json({ error: 'Application not found' });
+    if (!doc || doc.ownerId !== req.session.cid) return res.status(404).json({ error: 'Application not found' });
     // The server enforces this, not the UI: only a verdict the engine gave as "ready" can be submitted.
     if (doc.verdict !== 'ready') return res.status(409).json({ error: 'Only a ready application can be submitted' });
     if (doc.status !== 'submitted') {

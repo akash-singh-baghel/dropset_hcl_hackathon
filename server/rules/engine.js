@@ -31,6 +31,7 @@ export function evaluate(scheme, application, identity, now = new Date()) {
   if (!identity) {
     add({
       code: 'IDENTITY_NOT_FOUND', kind: 'fixable',
+      params: {},
       message: 'This ID number was not found in the identity registry.',
       fix: 'Re-check the 12-digit ID number against the identity document.',
       rule: 'The applicant must match a record in the identity registry.'
@@ -38,7 +39,7 @@ export function evaluate(scheme, application, identity, now = new Date()) {
   } else {
     if (norm(identity.name) !== norm(application.name)) {
       add({
-        code: 'NAME_MISMATCH', kind: 'fixable',
+        code: 'NAME_MISMATCH', kind: 'fixable', params: { name: application.name },
         message: `The name "${application.name}" does not match the identity record.`,
         fix: 'Use the name exactly as it appears on the identity document.',
         rule: 'The name on the application must match the identity record exactly.'
@@ -46,7 +47,7 @@ export function evaluate(scheme, application, identity, now = new Date()) {
     }
     if (identity.dateOfBirth !== application.dateOfBirth) {
       add({
-        code: 'DOB_MISMATCH', kind: 'fixable',
+        code: 'DOB_MISMATCH', kind: 'fixable', params: {},
         message: 'The date of birth does not match the identity record.',
         fix: 'Correct the date of birth to match the identity document.',
         rule: 'The date of birth on the application must match the identity record exactly.'
@@ -57,14 +58,14 @@ export function evaluate(scheme, application, identity, now = new Date()) {
   const age = ageOn(application.dateOfBirth, now);
   if (age < scheme.minAge) {
     add({
-      code: 'AGE_BELOW_MIN', kind: 'ineligible',
+      code: 'AGE_BELOW_MIN', kind: 'ineligible', params: { age, min: scheme.minAge },
       message: `Age ${age} is below the minimum of ${scheme.minAge}.`,
       fix: 'This scheme cannot be applied for until the minimum age is reached.',
       rule: `The applicant must be at least ${scheme.minAge} years old.`
     });
   } else if (scheme.maxAge !== null && age > scheme.maxAge) {
     add({
-      code: 'AGE_ABOVE_MAX', kind: 'ineligible',
+      code: 'AGE_ABOVE_MAX', kind: 'ineligible', params: { age, max: scheme.maxAge },
       message: `Age ${age} is above the maximum of ${scheme.maxAge}.`,
       fix: 'This scheme is closed to applicants above the maximum age.',
       rule: `The applicant must be at most ${scheme.maxAge} years old.`
@@ -73,7 +74,7 @@ export function evaluate(scheme, application, identity, now = new Date()) {
 
   if (application.annualIncome > scheme.maxIncome) {
     add({
-      code: 'INCOME_ABOVE_LIMIT', kind: 'ineligible',
+      code: 'INCOME_ABOVE_LIMIT', kind: 'ineligible', params: { income: application.annualIncome, limit: scheme.maxIncome },
       message: `Annual income ${fmt(application.annualIncome)} is above the limit of ${fmt(scheme.maxIncome)}.`,
       fix: 'Only correct the figure if it was entered wrongly; otherwise this scheme does not apply.',
       rule: `Annual income must not exceed ${fmt(scheme.maxIncome)}.`
@@ -82,7 +83,7 @@ export function evaluate(scheme, application, identity, now = new Date()) {
 
   if (application.residencyYears < scheme.minResidencyYears) {
     add({
-      code: 'RESIDENCY_TOO_SHORT', kind: 'ineligible',
+      code: 'RESIDENCY_TOO_SHORT', kind: 'ineligible', params: { years: application.residencyYears, min: scheme.minResidencyYears },
       message: `${application.residencyYears} years of residency is below the minimum of ${scheme.minResidencyYears}.`,
       fix: 'Apply again once the residency period is complete.',
       rule: `The applicant must have lived in the scheme area for at least ${scheme.minResidencyYears} years.`
@@ -93,7 +94,7 @@ export function evaluate(scheme, application, identity, now = new Date()) {
   for (const docId of scheme.requiredDocuments) {
     if (!held.has(docId)) {
       add({
-        code: 'MISSING_DOC', kind: 'fixable', docId,
+        code: 'MISSING_DOC', kind: 'fixable', docId, params: { docId },
         message: `${DOCUMENT_LABELS[docId]} is missing.`,
         fix: `Add the ${DOCUMENT_LABELS[docId].toLowerCase()} before submitting.`,
         rule: `A ${DOCUMENT_LABELS[docId].toLowerCase()} is required with every application.`
@@ -105,7 +106,7 @@ export function evaluate(scheme, application, identity, now = new Date()) {
     const issued = application.incomeCertificateIssuedOn;
     if (!issued) {
       add({
-        code: 'INCOME_CERT_DATE_MISSING', kind: 'fixable',
+        code: 'INCOME_CERT_DATE_MISSING', kind: 'fixable', params: {},
         message: 'The income certificate has no issue date.',
         fix: 'Enter the date printed on the income certificate.',
         rule: `The income certificate must have been issued within the last ${config.incomeCertificateMaxAgeDays} days.`
@@ -114,7 +115,7 @@ export function evaluate(scheme, application, identity, now = new Date()) {
       const days = Math.floor((now - new Date(`${issued}T00:00:00Z`)) / MS_PER_DAY);
       if (days > config.incomeCertificateMaxAgeDays) {
         add({
-          code: 'INCOME_CERT_EXPIRED', kind: 'fixable',
+          code: 'INCOME_CERT_EXPIRED', kind: 'fixable', params: { days, limit: config.incomeCertificateMaxAgeDays },
           message: `The income certificate is ${days} days old; the limit is ${config.incomeCertificateMaxAgeDays}.`,
           fix: 'Get a new income certificate and enter its issue date.',
           rule: `The income certificate must have been issued within the last ${config.incomeCertificateMaxAgeDays} days.`

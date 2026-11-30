@@ -38,7 +38,8 @@ export function buildPrompt(scheme, verdict, reasons, excerpts) {
 export function verify(raw, verdict, reasons) {
   let json;
   try {
-    json = JSON.parse(raw);
+    // Models sometimes wrap JSON in a markdown fence even in JSON mode; peel it off, nothing else.
+    json = JSON.parse(raw.trim().replace(/^```(?:json)?\s*([\s\S]*?)\s*```$/i, '$1'));
   } catch {
     throw new Error('output was not valid JSON');
   }
