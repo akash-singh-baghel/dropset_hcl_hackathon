@@ -1,0 +1,147 @@
+# SchemeCheck: Pre-Submission Checker for Welfare Applications
+
+> **Dropset `hackathon-final`.** 
+SOP section 8 rejects leftover placeholders.
+
+## Team
+- **Team name:** Dropset
+- **Members:** Saransh Yadav, Akash Singh Baghel, Bharat
+---
+
+## 1. The problem we chose
+People applying for government welfare schemes (pensions, scholarships, subsidies) are often **rejected for small, fixable reasons**: a missing document, a name that doesn't match across documents, or an income certificate that has expired. They usually learn this weeks later, with no clear reason, and have to start again.
+
+**Who is affected:** applicants (especially elderly, low-literacy and rural people), caseworkers handling applications that were never going to pass, and help-desk or NGO volunteers who fill in forms for others.
+
+Full framing, including what is evidence and what is assumption: [`docs/problem.md`](docs/problem.md).
+
+## 2. Solution summary
+SchemeCheck checks an application before it is submitted.
+
+1. The applicant enters their details and ticks the documents they have.
+2. **Validation** rejects malformed input, such as a 10-digit ID or a negative income.
+3. A **deterministic rules engine** checks eligibility and the required documents against the scheme's rules, which are stored as JSON.
+4. A **RAG (Retrieval-Augmented Generation) explainer** finds the relevant passages in the scheme's policy text. Grok then rewrites the engine's verdict in plain language, citing the exact policy clause.
+5. The result is either **"Ready to submit"** or **a list of what to fix and why**. The application and its status are saved.
+
+> **Design principle:** the rules engine decides; the AI only explains. The LLM can never change a verdict. This keeps eligibility decisions deterministic, testable and auditable.
+
+Architecture and user journey: [`docs/design.md`](docs/design.md).
+
+```
+React form ─► Express API ─► Zod validation ──fail──► 400 + field errors
+                                   │ pass
+                                   ▼
+                         Mock identity registry
+                                   ▼
+                         Rules engine (schemes.json) ──► verdict + reason codes
+                                   ▼
+                RAG: retrieve policy chunks (MongoDB) ─► Gemini ─► plain-language explanation + citations
+                                   ▼
+                         Save application + status (MongoDB)
+```
+
+## 3. Technology stack
+| Layer | Technology |
+|---|---|
+| Frontend | React 18 + Vite |
+| Backend | Node.js 20 LTS, Express |
+| Database | MongoDB 7 (Mongoose): applications, statuses and policy chunks with their embeddings |
+| Validation | Zod |
+| Rules engine | Plain JavaScript reading `server/rules/schemes.json` |
+| RAG embeddings | `@xenova/transformers` (`all-MiniLM-L6-v2`), run locally with no API key |
+| RAG retrieval | Cosine similarity in Node over the chunks stored in MongoDB |
+| LLM | Google Gemini (`gemini-3.8-flash`) |
+| Tests | Vitest, Supertest, mongodb-memory-server |
+
+## 4. Setup and run
+**Prerequisites:** Node.js 20+, and MongoDB 7 running locally (or `docker run -d -p 27017:27017 mongo:7`).
+
+```bash
+git clone https://github.com/<user>/<repo>.git
+cd <repo>
+npm install                 # installs root, client and server dependencies
+cp .env.example .env        # then edit the values (Windows: copy .env.example .env)
+npm run ingest              # chunks and embeds the policy docs in data/policies/ into MongoDB
+npm run dev                 # API on http://localhost:3000, UI on http://localhost:5173
+```
+
+**Run the tests** (no MongoDB or API key needed; they use an in-memory database and a mocked LLM):
+```bash
+npm test
+```
+
+**AI mode:** if `GEMINI_API_KEY` is set, Gemini writes the explanations. If it is empty, the app falls back to **template mode**: it shows the rule's reason text with the retrieved policy excerpts, so it still works fully offline.
+
+### Environment variables (`.env.example`)
+```
+PORT=3000
+MONGO_URI=mongodb://localhost:27017/schemecheck
+GEMINI_API_KEY=your-key-here   # optional; leave empty for template mode
+```
+
+## 5. Implemented vs. simulated or mocked
+| Component | Status | Notes |
+|---|---|---|
+| Application form (UI) | ✅ Implemented | Multi-step form with a results panel |
+| Input validation | ✅ Implemented | Zod schemas at the API boundary |
+| Eligibility and document rules engine | ✅ Implemented | Deterministic, with reason codes |
+| RAG retrieval (chunk, embed, search) | ✅ Implemented | Runs over the sample policy texts |
+| LLM explanation | ✅ Implemented / 🟡 optional | Real Gemini call when a key is present, template fallback otherwise |
+| Saving applications and tracking status | ✅ Implemented | MongoDB |
+| Identity and income verification | 🟠 **Mocked** | `server/mocks/identityRegistry.json`, with synthetic people only |
+| Document upload | 🟠 **Simulated** | Applicants tick which documents they hold; no files are uploaded or stored |
+| Scheme rules and policy texts | 🟠 **Simulated** | 3 fictional schemes loosely modelled on public eligibility criteria; not official policy |
+| Submission to a government portal | ❌ Not implemented | Out of scope |
+| Authentication and user accounts | ❌ Not implemented | Out of scope |
+
+## 6. Assumptions
+- Most rejections come from **fixable paperwork or eligibility errors**, not discretionary decisions. *(An assumption, to be backed with evidence in `docs/problem.md`.)*
+- Applicants, or the volunteers helping them, can use a web form in English.
+- Scheme eligibility can be expressed as **explicit rules** (age, income, residency, required documents).
+- A real deployment would have API access to identity and income registries; we mock them.
+- The policy texts given to the RAG pipeline are accurate and current. Answers are only as good as the source documents.
+- All data in this repository is synthetic. No real personal data is used or needed.
+
+## 7. Known limitations
+- **Not legal or official advice.** The fictional schemes do not reflect any real scheme's full rules.
+- **The LLM can still phrase things poorly.** It never changes the verdict, but an explanation may be imperfect. Citations are shown so users can check the source text.
+- **Retrieval is brute-force cosine similarity**, which is fine for a few hundred chunks. A larger corpus would need a vector index (for example MongoDB Atlas Vector Search).
+- **English only.** There is no multilingual or voice support, even though target users would benefit from it.
+- **No authentication.** Anyone with the URL can create and view applications. A real deployment would need accounts and role-based access.
+- **No document checks.** We trust the applicant's ticked checklist; there is no OCR or check that a document is genuine.
+- The first `npm run ingest` downloads the embedding model (about 90 MB).
+
+## 8. Tests
+`npm test` runs:
+
+| Test | Path |
+|---|---|
+| Eligible applicant with all documents → `ready` | Normal path |
+| Missing income certificate → `not_ready` with reason `MISSING_DOC` | Off-path |
+| Income above the limit → `ineligible` with reason `INCOME_ABOVE_LIMIT` | Off-path (rejected application) |
+| Malformed ID or negative income → HTTP 400 | Off-path (invalid input) |
+| Applicant ID not in the mock registry → `IDENTITY_NOT_FOUND` | Off-path (missing information) |
+| LLM unavailable → template explanation still returned | Off-path (dependency failure) |
+| RAG retrieval returns the expected policy chunk for a reason code | Unit |
+
+## 9. Repository layout
+```
+client/            React (Vite) frontend
+server/
+  routes/          Express routes
+  validation/      Zod schemas
+  rules/           engine.js + schemes.json
+  rag/             ingest.js, retrieve.js, explain.js
+  mocks/           identityRegistry.json (synthetic)
+  tests/           Vitest + Supertest
+data/policies/     fictional scheme policy texts (RAG source)
+docs/              problem.md, design.md
+.env.example
+.gitignore
+```
+
+## 10. Data and security
+- No secrets are committed. `.env` is git-ignored; only `.env.example` with placeholder values is included.
+- Only synthetic data is used, in the repository and in all demo inputs.
+- Applicant data sent to Claude contains only the reason codes and the retrieved policy text, **never names or ID numbers**.
