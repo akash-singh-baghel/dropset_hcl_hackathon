@@ -176,7 +176,7 @@ svg .mut{fill:var(--muted);font-size:12px}
 <li>If there is no LLM configured, or nothing to explain, build the <strong>template</strong> explanation: the engine's fix text plus the policy excerpt. It works fully offline.</li>
 <li>Otherwise build a prompt (<code>buildPrompt</code>), call Gemini (<code>llm.js</code>), and run the reply through <code>verify()</code>. If anything fails, use the template and record <code>fallbackReason</code>.</li>
 </ol>
-<p><code>llm.js</code> is a small REST client for Gemini. It returns <code>null</code> when <code>GEMINI_API_KEY</code> is empty, which selects template mode. The model name comes from <code>GEMINI_MODEL</code> and defaults to <code>gemini-2.5-flash</code>.</p>
+<p><code>llm.js</code> is a small REST client for Gemini. It returns <code>null</code> when <code>GEMINI_API_KEY</code> is empty, which selects template mode. The model name comes from <code>GEMINI_MODEL</code> and defaults to <code>gemini-3.8-flash</code>.</p>
 
 <h2 id="guardrails">AI guardrails</h2>
 <table>

@@ -22,7 +22,7 @@ Diagram: [`diagrams/architecture.svg`](diagrams/architecture.svg).
 | Rules | Plain JS reading `schemes.json` | Deterministic, testable, auditable; a policy change is a data change |
 | Data | MongoDB (Mongoose) | Applications and policy chunks as documents; simple to run locally |
 | Retrieval | Local MiniLM embeddings, cosine similarity in Node | No API key, no data leaves the machine, no vector index needed at this size |
-| LLM | Gemini (`gemini-2.5-flash`, configurable) | Only rewords; optional, with a template fallback |
+| LLM | Gemini (`gemini-3.8-flash`, configurable) | Only rewords; optional, with a template fallback |
 
 ## Data model
 - `Application`: scheme, applicant (name, last four ID digits, date of birth, income, residency years), documents, verdict, status (`checked` or `submitted`), reasons, explanation, timestamps.

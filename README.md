@@ -54,7 +54,7 @@ React form ─► Express API ─► Zod validation ──fail──► 400 + fi
 | Rules engine | Plain JavaScript reading `server/rules/schemes.json` |
 | RAG embeddings | `@xenova/transformers` (`all-MiniLM-L6-v2`), run locally with no API key |
 | RAG retrieval | Cosine similarity in Node over the chunks stored in MongoDB |
-| LLM | Google Gemini (`gemini-2.5-flash` by default, set with `GEMINI_MODEL`) |
+| LLM | Google Gemini (`gemini-3.8-flash` by default, set with `GEMINI_MODEL`) |
 | Tests | Vitest, Supertest, mongodb-memory-server |
 
 ## 4. Setup and run
@@ -81,7 +81,7 @@ npm test
 PORT=3000
 MONGO_URI=mongodb://localhost:27017/schemecheck
 GEMINI_API_KEY=your-key-here   # optional; leave empty for template mode
-GEMINI_MODEL=gemini-2.5-flash
+GEMINI_MODEL=gemini-3.8-flash
 ```
 
 ## 5. Implemented vs. simulated or mocked
