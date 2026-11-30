@@ -10,7 +10,16 @@ const EMPTY = {
 };
 
 // The form holds strings; the API wants numbers. Empty strings become undefined so the server says "Required".
-
+const toPayload = (f) => ({
+  schemeId: f.schemeId,
+  name: f.name,
+  nationalId: f.nationalId,
+  dateOfBirth: f.dateOfBirth || undefined,
+  annualIncome: f.annualIncome === '' ? undefined : Number(f.annualIncome),
+  residencyYears: f.residencyYears === '' ? undefined : Number(f.residencyYears),
+  documents: f.documents,
+  incomeCertificateIssuedOn: f.documents.includes('income_certificate') && f.incomeCertificateIssuedOn ? f.incomeCertificateIssuedOn : null
+});
 
 const fromSample = (a) => ({
   ...a,
