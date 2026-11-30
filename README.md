@@ -65,34 +65,85 @@ React form ─► Express API ─► Zod validation ──fail──► 400 + fi
 | Tests | Vitest, Supertest, mongodb-memory-server |
 
 ## 4. Setup and run
-**Prerequisites:** Node.js 20+, and MongoDB 7 running locally (or `docker run -d -p 27017:27017 mongo:7`).
 
+### Step 1. Install the prerequisites
+| Tool | Version | Check with |
+|---|---|---|
+| Node.js | 20 or newer | `node -v` |
+| npm | 10 or newer (comes with Node) | `npm -v` |
+| Git | any recent version | `git --version` |
+| MongoDB | 7 (local install or Docker) | see step 3 |
+
+A Gemini API key is **optional**. Without one the app runs in template mode (see "AI mode" below).
+
+### Step 2. Get the code and install
 ```bash
 git clone https://github.com/akash-singh-baghel/dropset_hcl_hackathon.git
 cd dropset_hcl_hackathon
-npm install                 # installs root, client and server dependencies
-cp .env.example .env        # then edit the values (Windows: copy .env.example .env)
-npm run ingest              # chunks and embeds the policy docs in data/policies/ into MongoDB
-npm run dev                 # API on http://localhost:3000 (change with PORT in .env), UI on http://localhost:5173
+npm install                 # one command installs the root, client and server dependencies
 ```
 
-Useful extras: `npm run reset-demo` clears saved applications, reloads the policy text and seeds three submitted applications for the reviewer view. `npm run evaluate` regenerates `docs/05-evaluation.md`.
-
-**Run the tests** (123 in total: 106 server and 23 UI; no MongoDB or API key needed, they use an in-memory database, a fake API and a mocked LLM):
+### Step 3. Start MongoDB
+Pick one:
 ```bash
-npm test
+docker run -d --name schemecheck-mongo -p 27017:27017 mongo:7      # Docker, easiest on any OS
+brew services start mongodb-community@7.0                           # macOS with Homebrew
 ```
+On Windows or Linux you can also start the MongoDB service you installed. Check it is up: `mongosh --eval "db.runCommand({ping:1})"` should print `ok: 1`.
 
-**AI mode:** if `GEMINI_API_KEY` is set, Gemini writes the explanations. If it is empty, the app falls back to **template mode**: it shows the rule's reason text with the retrieved policy excerpts, so it still works fully offline.
+### Step 4. Create your `.env`
+```bash
+cp .env.example .env        # Windows: copy .env.example .env
+```
+Open `.env` and set the values below. Only `MONGO_URI` has to be right for a local run. The file is git-ignored, so keys and PINs are never committed.
 
-### Environment variables (`.env.example`)
+| Variable | Default | What it does |
+|---|---|---|
+| `PORT` | `3000` | API port. The UI dev proxy follows it. If something else already uses 3000, set `PORT=3001`. |
+| `MONGO_URI` | `mongodb://localhost:27017/schemecheck` | Where the database lives. |
+| `GEMINI_API_KEY` | empty | Optional. Get one at https://aistudio.google.com/apikey. Empty means template mode. |
+| `GEMINI_MODEL` | `gemini-3.8-flash` | The Gemini model to call. |
+| `REVIEWER_PIN` | `review-demo` | Demo only. The PIN you type to sign in as a reviewer. |
+| `SESSION_SECRET` | empty | Optional. Signs the sign-in tokens. If empty, a new one is made at each server start, so everyone is signed out on restart. |
+
+### Step 5. Load the policy text
+```bash
+npm run ingest              # chunks and embeds data/policies/*.txt into MongoDB
 ```
-PORT=3000
-MONGO_URI=mongodb://localhost:27017/schemecheck
-REVIEWER_PIN=review-demo   # demo only
-GEMINI_API_KEY=your-key-here   # optional; leave empty for template mode
-GEMINI_MODEL=gemini-3.8-flash
+The first run loads the local embedding model, which can take a minute and needs internet once. If the model cannot be loaded, the app uses a built-in fallback embedder so it still works.
+
+### Step 6. Run it
+```bash
+npm run dev                 # API on http://localhost:3000, UI on http://localhost:5173
 ```
+Open **http://localhost:5173**.
+
+### Step 7. Sign in and try it
+- **Applicant:** choose "Applicant" and continue. No password is needed.
+- **Reviewer:** choose "Reviewer" and enter the PIN from `REVIEWER_PIN` (default `review-demo`). Reviewers see submitted applications, read-only.
+- Under "Try a sample" pick a synthetic applicant, then press **Check application** (or Ctrl/Cmd + Enter).
+- `npm run reset-demo` clears saved applications, reloads the policy text and seeds three submitted applications, so the reviewer view is not empty.
+
+### Other commands
+| Command | What it does |
+|---|---|
+| `npm test` | Runs all tests (133: 110 server, 23 UI). No MongoDB install or API key needed (the first run downloads a MongoDB binary once): they use an in-memory database, a fake API and a mocked LLM. |
+| `npm run evaluate` | Runs the 20 evaluation cases and regenerates `docs/05-evaluation.md`. |
+| `npm run build` | Builds the client into `client/dist`. |
+| `npm start` | Starts the API only (for a production-style run). |
+
+**AI mode:** if `GEMINI_API_KEY` is set, Gemini rewords the explanations. The verdict always comes from the rules engine, and Gemini's reply is checked before it is shown. If the key is empty, the quota is used up, or the reply fails the checks, the app falls back to **template mode**: it shows the rule's reason text with the retrieved policy excerpts. It still works fully offline. The Gemini free tier allows about 20 requests a day.
+
+### Troubleshooting
+| Symptom | Fix |
+|---|---|
+| `ECONNREFUSED 127.0.0.1:27017` | MongoDB is not running. Do step 3 again. |
+| `EADDRINUSE` on port 3000 | Another program uses it. Set `PORT=3001` in `.env` and restart. |
+| UI loads but requests fail | The API is not running or `PORT` differs from the one the UI proxy expects. Restart `npm run dev`. |
+| Policy excerpts are missing | Run `npm run ingest` (or `npm run reset-demo`). |
+| Explanations look templated | `GEMINI_API_KEY` is empty or its daily quota is used up. This is expected and safe. |
+| Reviewer PIN is rejected | Use the value of `REVIEWER_PIN` in your `.env`. |
+| Install errors about the Node version | Use Node 20 or newer. |
 
 ## 5. Implemented vs. simulated or mocked
 | Component | Status | Notes |

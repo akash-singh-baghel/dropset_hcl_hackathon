@@ -1,6 +1,6 @@
 # 04. Test summary
 
-Run with `npm test` (from the repo root). 129 tests, all passing at the time of writing: 106 on the server and 23 on the UI. The server tests use an in-memory MongoDB, a fixed clock (30 Nov 2026), the deterministic embedder and a fake LLM, so they need no database, key or network after the first MongoDB binary download. The UI tests run the React app in a simulated browser (happy-dom) against a fake API.
+Run with `npm test` (from the repo root). 133 tests, all passing at the time of writing: 110 on the server and 23 on the UI. The server tests use an in-memory MongoDB, a fixed clock (30 Nov 2026), the deterministic embedder and a fake LLM, so they need no database, key or network after the first MongoDB binary download. The UI tests run the React app in a simulated browser (happy-dom) against a fake API.
 
 | Area | Cases | Result |
 |---|---|---|
