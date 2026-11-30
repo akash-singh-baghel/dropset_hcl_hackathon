@@ -28,7 +28,8 @@ export default function App() {
             <div className="brand-scope">Village help desk (demo)</div>
           </div>
         </div>
-        <nav aria-label="Main">
+        <nav aria-label="Main" style={{ '--i': SCREENS.findIndex((x) => x.id === screen) }}>
+          <span className="nav-pill" aria-hidden="true" />
           {SCREENS.map(({ id, label, Icon }) => (
             <button key={id} className="nav-item" aria-current={screen === id ? 'page' : undefined} onClick={() => setScreen(id)}>
               <Icon />
@@ -41,8 +42,10 @@ export default function App() {
 
       <main className="canvas">
         {catalogError && <p className="banner banner-bad" role="alert">{catalogError}</p>}
-        {screen === 'check' && <CheckScreen catalog={catalog} onOpenSaved={() => setScreen('saved')} />}
-        {screen === 'saved' && <SavedScreen catalog={catalog} />}
+        <div className="screen" key={screen}>
+          {screen === 'check' && <CheckScreen catalog={catalog} onOpenSaved={() => setScreen('saved')} />}
+          {screen === 'saved' && <SavedScreen catalog={catalog} />}
+        </div>
       </main>
     </div>
   );

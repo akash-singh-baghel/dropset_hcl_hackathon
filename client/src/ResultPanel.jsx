@@ -1,9 +1,9 @@
 import { VERDICT } from './format.js';
-import { ChevronIcon } from './Icons.jsx';
+import { ChevronIcon, VerdictGlyph } from './Icons.jsx';
 
-function Reason({ reason, item }) {
+function Reason({ reason, item, index }) {
   return (
-    <li className={`reason reason-${reason.kind}`}>
+    <li className={`reason reason-${reason.kind}`} style={{ '--d': `${140 + index * 60}ms` }}>
       <p className="reason-found">{reason.message}</p>
       <p className="reason-fix">{reason.fix}</p>
       {item && item.text !== reason.fix && <p className="reason-words">{item.text}</p>}
@@ -21,6 +21,21 @@ function Reason({ reason, item }) {
 }
 
 export default function ResultPanel({ result, catalog, scheme: picked, checking, submitting, submitError, onSubmit }) {
+  if (checking) {
+    return (
+      <aside className="result" aria-live="polite" aria-busy="true">
+        <div className="skeleton skeleton-title" />
+        <div className="skeleton" />
+        <div className="skeleton skeleton-short" />
+        <div className="skeleton skeleton-gap" />
+        <div className="skeleton" />
+        <div className="skeleton skeleton-short" />
+        <p className="skeleton-note">Waiting for the plain-language wording. The result itself is already decided by the rules.</p>
+        <span className="visually-hidden">Checking the application</span>
+      </aside>
+    );
+  }
+
   if (!result) {
     return (
       <aside className="result result-empty" aria-live="polite">
@@ -53,7 +68,10 @@ export default function ResultPanel({ result, catalog, scheme: picked, checking,
 
   return (
     <aside className="result" aria-live="polite" key={result.id + result.status}>
-      <h2 className={`verdict verdict-${v.tone}`}>{submitted ? 'Submitted' : v.label}</h2>
+      <div className={`verdict-row verdict-${v.tone}`}>
+        <VerdictGlyph tone={submitted ? 'good' : v.tone} pulse={submitted} />
+        <h2 className="verdict">{submitted ? 'Submitted' : v.label}</h2>
+      </div>
       <p className="result-summary">
         {submitted
           ? 'The application has been sent. It is saved with the status Submitted.'
@@ -65,7 +83,7 @@ export default function ResultPanel({ result, catalog, scheme: picked, checking,
         <>
           <h3>{result.verdict === 'ineligible' ? 'Why it does not qualify' : `${fixCount} ${fixCount === 1 ? 'thing' : 'things'} to fix`}</h3>
           <ol className="reasons">
-            {result.reasons.map((r, i) => <Reason key={`${r.code}-${r.docId ?? i}`} reason={r} item={items.get(r.code)} />)}
+            {result.reasons.map((r, i) => <Reason key={`${r.code}-${r.docId ?? i}`} index={i} reason={r} item={items.get(r.code)} />)}
           </ol>
         </>
       )}
@@ -73,7 +91,8 @@ export default function ResultPanel({ result, catalog, scheme: picked, checking,
       {result.verdict === 'ready' && !submitted && (
         <div className="result-actions">
           <button className="btn btn-primary" onClick={onSubmit} disabled={submitting}>
-            {submitting ? 'Submitting…' : 'Submit application'}
+            {submitting && <span className="spinner" aria-hidden="true" />}
+            {submitting ? 'Submitting' : 'Submit application'}
           </button>
         </div>
       )}
@@ -81,7 +100,7 @@ export default function ResultPanel({ result, catalog, scheme: picked, checking,
 
       <p className="result-foot">
         {result.explanation.mode === 'ai' ? 'Wording by an AI model. The result comes from the rules, not the model.' : 'Template wording. The result comes from the rules.'}
-        {result.explanation.fallbackReason && <> The AI wording was rejected ({result.explanation.fallbackReason}).</>}
+        {result.explanation.fallbackReason && <> The AI wording was not used ({result.explanation.fallbackReason}).</>}
       </p>
     </aside>
   );

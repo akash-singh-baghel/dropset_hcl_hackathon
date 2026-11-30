@@ -46,6 +46,7 @@ export default function CheckScreen({ catalog, onOpenSaved }) {
   const [result, setResult] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState(null);
+  const [flash, setFlash] = useState(0);
 
   useEffect(() => { api.samples().then(setSamples).catch(() => setSamples([])); }, []);
   useEffect(() => {
@@ -97,12 +98,25 @@ export default function CheckScreen({ catalog, onOpenSaved }) {
 
   function loadSample(sample) {
     setForm(fromSample(sample.application));
+    setFlash((n) => n + 1);
     setErrors({});
     setFormError(null);
     setResult(null);
   }
 
   const showCertDate = form.documents.includes('income_certificate');
+
+  // Progress is only a nudge: which details are filled in. The server still validates everything.
+  const steps = [
+    form.name.trim().length >= 2,
+    /^\d{12}$/.test(form.nationalId),
+    Boolean(form.dateOfBirth),
+    form.residencyYears !== '',
+    form.annualIncome !== '',
+    form.documents.length > 0,
+    ...(showCertDate ? [Boolean(form.incomeCertificateIssuedOn)] : [])
+  ];
+  const done = steps.filter(Boolean).length;
 
   return (
     <>
@@ -125,6 +139,15 @@ export default function CheckScreen({ catalog, onOpenSaved }) {
 
       <div className="split">
         <form className="form" onSubmit={onCheck} noValidate aria-label="Application details">
+          <div className="progress" role="group" aria-label="Form progress">
+            <div className="progress-text num">
+              <span>{done} of {steps.length} details filled in</span>
+              {done === steps.length && <span className="progress-ready">Ready to check</span>}
+            </div>
+            <div className="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax={steps.length} aria-valuenow={done}>
+              <div className="progress-fill" style={{ transform: `scaleX(${done / steps.length})` }} />
+            </div>
+          </div>
           <section>
             <h2>Scheme</h2>
             <Field id="schemeId" label="Which scheme is this for?" hint={scheme?.summary} error={errors.schemeId}>
@@ -134,7 +157,7 @@ export default function CheckScreen({ catalog, onOpenSaved }) {
             </Field>
           </section>
 
-          <section>
+          <section key={`a${flash}`} className={flash ? 'flash' : undefined}>
             <h2>Applicant</h2>
             <div className="grid-2">
               <Field id="name" label="Full name" hint="Exactly as on the identity document" error={errors.name}>
@@ -155,13 +178,17 @@ export default function CheckScreen({ catalog, onOpenSaved }) {
             </div>
           </section>
 
-          <section>
+          <section key={`d${flash}`} className={flash ? 'flash' : undefined}>
             <h2>Documents in hand</h2>
             <fieldset className="docs" aria-describedby={errors.documents ? 'documents-error' : undefined}>
               <legend className="visually-hidden">Documents the applicant has</legend>
               {scheme?.requiredDocuments.map((docId) => (
                 <label key={docId} className="check">
                   <input type="checkbox" checked={form.documents.includes(docId)} onChange={() => toggleDoc(docId)} />
+                  <svg className="check-box" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" fill="none" strokeLinecap="round" strokeLinejoin="round">
+                    <rect className="check-frame" x="1" y="1" width="18" height="18" rx="5" />
+                    <path className="check-tick" d="M5.5 10.5l3 3 6-7" pathLength="1" />
+                  </svg>
                   <span>{catalog.documents[docId]}</span>
                 </label>
               ))}
@@ -177,7 +204,8 @@ export default function CheckScreen({ catalog, onOpenSaved }) {
           {formError && <p className="banner banner-bad" role="alert">{formError}</p>}
           <div className="form-actions">
             <button className="btn btn-primary" type="submit" disabled={checking || !catalog}>
-              {checking ? 'Checking…' : 'Check application'}
+              {checking && <span className="spinner" aria-hidden="true" />}
+              {checking ? 'Checking' : 'Check application'}
             </button>
             <button className="btn btn-ghost" type="button" onClick={() => { setForm({ ...EMPTY, schemeId: form.schemeId }); setErrors({}); setFormError(null); setResult(null); }}>
               Clear

@@ -17,3 +17,17 @@ export const Mark = () => (
     <path d="M9 16.5l4.5 4.5L23 11" fill="none" stroke="var(--on-accent)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
   </svg>
 );
+
+// Verdict glyphs are drawn, not filled: the ring and the mark both use pathLength=1 so CSS can draw them in.
+const glyphPaths = {
+  good: 'M10.5 18.5l5 5 10-11',
+  warn: 'M18 10.5v9M18 25.2v.01',
+  bad: 'M12.5 12.5l11 11M23.5 12.5l-11 11'
+};
+export const VerdictGlyph = ({ tone, pulse }) => (
+  <svg className={`glyph glyph-${tone}`} width="36" height="36" viewBox="0 0 36 36" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+    {pulse && <circle className="glyph-pulse" cx="18" cy="18" r="16" strokeWidth="1.5" />}
+    <circle className="glyph-ring" cx="18" cy="18" r="16" pathLength="1" />
+    <path className="glyph-mark" d={glyphPaths[tone]} pathLength="1" />
+  </svg>
+);

@@ -188,7 +188,7 @@ svg .mut{fill:var(--muted);font-size:12px}
 <tr><td>Wrong shape</td><td>The reply must be JSON with a summary and exactly one item per engine reason code. Unknown or missing codes are rejected.</td></tr>
 <tr><td>Contradiction</td><td>A per-verdict pattern rejects wording such as "approved" on a not-ready application, or "rejected" on a ready one.</td></tr>
 <tr><td>Invented links</td><td>Any URL in the output is rejected.</td></tr>
-<tr><td>LLM down or slow</td><td>10 second timeout, then template mode. The check still succeeds.</td></tr>
+<tr><td>LLM down or slow</td><td>6 second timeout and one retry, then template mode. The check still succeeds.</td></tr>
 <tr><td>Explainability</td><td>Every reason shows the policy clause it comes from, with the source excerpt one click away.</td></tr>
 </tbody></table>
 <div class="note"><p><strong>Limit to know:</strong> the contradiction check is a pattern match, not a guarantee. A model could still phrase something misleadingly without using those words. That is why the verdict and the citations are always shown from the engine, not from the model.</p></div>
@@ -225,9 +225,9 @@ svg .mut{fill:var(--muted);font-size:12px}
 <thead><tr><th>File</th><th>Role</th></tr></thead>
 <tbody>
 <tr><td><code>App.jsx</code></td><td>Shell: sidebar with the product name and two screens, loads the scheme catalog once</td></tr>
-<tr><td><code>CheckScreen.jsx</code></td><td>The form, sample buttons, inline field errors, the check and submit calls</td></tr>
+<tr><td><code>CheckScreen.jsx</code></td><td>The form, progress bar, sample buttons, inline field errors, the check and submit calls</td></tr>
 <tr><td><code>ResultPanel.jsx</code></td><td>Verdict, what to fix, policy citations, submit button. Before a check it shows the selected scheme's rules instead</td></tr>
-<tr><td><code>SavedScreen.jsx</code></td><td>Table of saved applications with result and status, with loading, error and empty states</td></tr>
+<tr><td><code>SavedScreen.jsx</code></td><td>Table of saved applications with result and status. Rows expand to show findings. Loading, error and empty states</td></tr>
 <tr><td><code>api.js</code></td><td>fetch wrapper. <code>ApiError</code> carries the server's field errors</td></tr>
 <tr><td><code>format.js</code>, <code>Icons.jsx</code></td><td>Date and number formatting, verdict labels, the drawn icons and product mark</td></tr>
 <tr><td><code>styles.css</code></td><td>All styling, built on design tokens in <code>:root</code></td></tr>
@@ -240,7 +240,19 @@ svg .mut{fill:var(--muted);font-size:12px}
 <li><strong>One question first:</strong> the biggest thing on the result is the verdict, the answer to "can this be submitted?". The next thing is what to fix.</li>
 <li><strong>Colour on meaning only:</strong> one green accent for the main action and the "ready" state, amber for fixable, red for ineligible. Surfaces are flat and separated by 1px lines. No gradients, no shadows, no icon-topped cards.</li>
 <li><strong>Type:</strong> Public Sans Variable, self-hosted through <code>@fontsource</code> so it works offline. Tabular numerals on figures.</li>
-<li><strong>Motion is feedback only:</strong> buttons scale to 0.97 on press (160 ms, ease-out curve <code>cubic-bezier(.23,1,.32,1)</code>), the result rises in once over 240 ms, and hover effects are limited to devices that can hover. Everything is dropped under <code>prefers-reduced-motion</code>.</li>
+<li><strong>Motion:</strong> every animation answers a question the user has, stays under about 300 ms, uses the ease-out curve <code>cubic-bezier(.23,1,.32,1)</code> and moves only <code>transform</code> and <code>opacity</code> (or draws SVG strokes). What exists:
+  <ul>
+  <li><em>Sidebar:</em> one pill slides to the active item; switching screens fades the new one in.</li>
+  <li><em>Form progress:</em> a thin bar grows as details are filled in and says "Ready to check" when complete.</li>
+  <li><em>Samples:</em> picking one makes the fields settle in with a 40 ms stagger, so you see what changed.</li>
+  <li><em>Documents:</em> the checkbox draws its own tick; a press scales it to 0.92.</li>
+  <li><em>Errors:</em> an invalid field nudges sideways once and its message fades in.</li>
+  <li><em>Checking:</em> a quarter-ring spinner on the button and pulsing placeholders in the result panel. After 2.5 s a note says the wording is still being written.</li>
+  <li><em>Result:</em> the verdict ring and mark draw themselves (tick, exclamation or cross), then the reasons arrive 60 ms apart. After submitting, a ring pulses once.</li>
+  <li><em>Policy citations and saved rows:</em> the chevron rotates; saved rows stagger in and open to show their findings with a smooth height change (<code>grid-template-rows</code>).</li>
+  <li><em>Buttons and chips:</em> scale to 0.97 on press. Hover effects only apply on devices that can hover.</li>
+  </ul>
+  Everything above is switched off or reduced under <code>prefers-reduced-motion</code>.</li>
 <li><strong>Browser surfaces themed:</strong> text selection, caret colour, scrollbars and focus rings use the palette. Dark mode follows the system setting.</li>
 <li><strong>Phone:</strong> the sidebar folds into a top bar and the form becomes one column.</li>
 </ul>

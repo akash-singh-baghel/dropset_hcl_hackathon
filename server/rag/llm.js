@@ -2,7 +2,7 @@ const RETRYABLE = new Set([429, 500, 502, 503, 504]);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** Minimal Gemini REST client. Returns null when no key is set, which selects template mode. */
-export function createGeminiClient({ apiKey, model = 'gemini-3.8-flash', timeoutMs = 10_000, retries = 2 } = {}) {
+export function createGeminiClient({ apiKey, model = 'gemini-3.8-flash', timeoutMs = 6_000, retries = 1 } = {}) {
   if (!apiKey) return null;
 
   async function once(prompt) {

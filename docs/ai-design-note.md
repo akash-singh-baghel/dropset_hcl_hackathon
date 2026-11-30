@@ -6,7 +6,7 @@ Rewrites the rules engine's reasons into short, plain-language sentences for a n
 ## Model and service
 - **Embeddings:** `all-MiniLM-L6-v2` run locally through `@xenova/transformers`. No key, no data leaves the machine. If the model cannot load, a deterministic word-count embedder is used instead and a warning is logged.
 - **Text generation:** Google Gemini through its REST API. The model name is read from `GEMINI_MODEL` (default `gemini-3.8-flash`). With no `GEMINI_API_KEY` the app runs in template mode with no AI call at all.
-- Temperature 0.2, JSON response mode, 10 second timeout, and up to two retries (with a short pause) on 429, 5xx and timeouts.
+- Temperature 0.2, JSON response mode, 6 second timeout, and one retry (with a short pause) on 429, 5xx and timeouts.
 
 ## Prompt and context
 The prompt is built in `server/rag/explain.js` (`buildPrompt`). It tells the model that:
