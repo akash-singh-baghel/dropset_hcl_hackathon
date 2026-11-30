@@ -1,3 +1,5 @@
+import { clearSession, loadSession } from './session.js';
+
 // Thin fetch wrapper. A 400 from the API carries { fields }, which the form shows inline.
 export class ApiError extends Error {
   constructor(message, { status, fields } = {}) {
@@ -7,17 +9,23 @@ export class ApiError extends Error {
   }
 }
 
-async function request(path, options) {
+async function request(path, options = {}) {
+  const session = loadSession();
   let res;
   try {
     res = await fetch(`/api${path}`, {
       ...options,
-      headers: { 'content-type': 'application/json' }
+      headers: { 'content-type': 'application/json', ...(session ? { authorization: `Bearer ${session.token}` } : {}) }
     });
   } catch {
-    throw new ApiError('Cannot reach the server. Check that it is running and try again.');
+    throw new ApiError('network', { status: 0 });
   }
   const body = await res.json().catch(() => ({}));
+  if (res.status === 401 && session) {
+    // The token expired or the server restarted: go back to the sign-in screen.
+    clearSession();
+    window.dispatchEvent(new Event('schemecheck:signed-out'));
+  }
   if (!res.ok) throw new ApiError(body.error ?? 'Something went wrong', { status: res.status, fields: body.fields });
   return body;
 }
@@ -25,7 +33,9 @@ async function request(path, options) {
 export const api = {
   schemes: () => request('/schemes'),
   samples: () => request('/samples'),
+  signIn: (role, pin) => request('/session', { method: 'POST', body: JSON.stringify({ role, pin }) }),
   applications: () => request('/applications'),
+  history: (id) => request(`/applications/${id}/history`),
   check: (application) => request('/applications/check', { method: 'POST', body: JSON.stringify(application) }),
   submit: (id) => request(`/applications/${id}/submit`, { method: 'POST' })
 };

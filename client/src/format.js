@@ -25,42 +25,48 @@ export const daysSince = (iso, now = new Date()) => Math.floor((now - new Date(`
 /**
  * Quick hints while typing, from the same scheme limits the server uses. They are only hints:
  * the server's rules engine still decides, and it also checks the identity registry.
+ * Each row names its text by dictionary key so the interface can show it in either language.
  */
-export function liveChecks(scheme, form, docLabels, certMaxDays = 365) {
+export function liveChecks(scheme, form, certMaxDays = 365) {
   if (!scheme) return [];
-  const rows = [];
-  const dob = form.dateOfBirth && !Number.isNaN(Date.parse(form.dateOfBirth)) ? ageOn(form.dateOfBirth) : null;
-  const ageNeed = scheme.maxAge ? `${scheme.minAge} to ${scheme.maxAge}` : `${scheme.minAge} or over`;
-  rows.push({
-    id: 'age', label: 'Age', need: ageNeed,
-    state: dob === null ? 'idle' : dob >= scheme.minAge && (!scheme.maxAge || dob <= scheme.maxAge) ? 'ok' : 'fail',
-    found: dob === null ? null : `Age ${dob}`
-  });
-  const income = form.annualIncome === '' ? null : Number(form.annualIncome);
   const fmt = (n) => new Intl.NumberFormat('en-IN').format(n);
+  const rows = [];
+
+  const dob = form.dateOfBirth && !Number.isNaN(Date.parse(form.dateOfBirth)) ? ageOn(form.dateOfBirth) : null;
   rows.push({
-    id: 'income', label: 'Income', need: `Up to ${fmt(scheme.maxIncome)} a year`,
-    state: income === null ? 'idle' : income <= scheme.maxIncome ? 'ok' : 'fail',
-    found: income === null ? null : fmt(income)
+    id: 'age', labelKey: 'live.age',
+    need: scheme.maxAge ? ['need.ageRange', { min: scheme.minAge, max: scheme.maxAge }] : ['need.ageMin', { min: scheme.minAge }],
+    state: dob === null ? 'idle' : dob >= scheme.minAge && (!scheme.maxAge || dob <= scheme.maxAge) ? 'ok' : 'fail',
+    found: dob === null ? null : ['found.age', { age: dob }]
   });
+
+  const income = form.annualIncome === '' ? null : Number(form.annualIncome);
+  rows.push({
+    id: 'income', labelKey: 'live.income', need: ['need.income', { max: fmt(scheme.maxIncome) }],
+    state: income === null ? 'idle' : income <= scheme.maxIncome ? 'ok' : 'fail',
+    found: income === null ? null : ['raw', { text: fmt(income) }]
+  });
+
   const years = form.residencyYears === '' ? null : Number(form.residencyYears);
   rows.push({
-    id: 'residency', label: 'Residency', need: `${scheme.minResidencyYears} years or more`,
+    id: 'residency', labelKey: 'live.residency', need: ['need.residency', { min: scheme.minResidencyYears }],
     state: years === null ? 'idle' : years >= scheme.minResidencyYears ? 'ok' : 'fail',
-    found: years === null ? null : `${years} ${years === 1 ? 'year' : 'years'}`
+    found: years === null ? null : [years === 1 ? 'found.year' : 'found.years', { n: years }]
   });
+
   const held = scheme.requiredDocuments.filter((d) => form.documents.includes(d)).length;
   rows.push({
-    id: 'docs', label: 'Documents', need: scheme.requiredDocuments.map((d) => docLabels[d]).join(', '),
+    id: 'docs', labelKey: 'live.docs', need: ['docs.list', { ids: scheme.requiredDocuments }],
     state: held === 0 ? 'idle' : held === scheme.requiredDocuments.length ? 'ok' : 'warn',
-    found: held === 0 ? null : `${held} of ${scheme.requiredDocuments.length} in hand`
+    found: held === 0 ? null : ['found.docs', { n: held, total: scheme.requiredDocuments.length }]
   });
+
   if (form.documents.includes('income_certificate')) {
     const days = form.incomeCertificateIssuedOn ? daysSince(form.incomeCertificateIssuedOn) : null;
     rows.push({
-      id: 'cert', label: 'Income certificate', need: `Issued in the last ${certMaxDays} days`,
+      id: 'cert', labelKey: 'live.cert', need: ['need.cert', { days: certMaxDays }],
       state: days === null ? 'idle' : days <= certMaxDays ? 'ok' : 'fail',
-      found: days === null ? null : `${days} days old`
+      found: days === null ? null : ['found.cert', { n: days }]
     });
   }
   return rows;

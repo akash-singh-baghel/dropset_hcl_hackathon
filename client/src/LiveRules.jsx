@@ -1,3 +1,5 @@
+import { useLang, useNames } from './i18n.jsx';
+
 // Rules at a glance. Each row flips as the form is filled in, so the applicant sees problems while typing.
 const MARKS = {
   idle: <circle cx="10" cy="10" r="3" />,
@@ -6,11 +8,25 @@ const MARKS = {
   warn: <path d="M6 10h8" />
 };
 
-export default function LiveRules({ scheme, rows }) {
+/** Turns a [key, params] pair from liveChecks into text in the current language. */
+export function useLiveText(docLabels) {
+  const { t } = useLang();
+  const names = useNames();
+  return ([key, params]) => {
+    if (key === 'raw') return params.text;
+    if (key === 'docs.list') return params.ids.map((d) => names.doc(d, docLabels)).join(', ');
+    return t(key, params);
+  };
+}
+
+export default function LiveRules({ scheme, rows, docLabels }) {
+  const { t } = useLang();
+  const names = useNames();
+  const text = useLiveText(docLabels);
   if (!scheme) return null;
   return (
-    <section className="live" aria-label={`${scheme.name} rules at a glance`}>
-      <h2>{scheme.name}: rules at a glance</h2>
+    <section className="live" aria-label={t('live.title', { scheme: names.scheme(scheme) })}>
+      <h2>{t('live.title', { scheme: names.scheme(scheme) })}</h2>
       <ul>
         {rows.map((r) => (
           <li key={r.id} className="live-row" data-state={r.state}>
@@ -18,14 +34,14 @@ export default function LiveRules({ scheme, rows }) {
               <g key={r.state} className="live-mark-in">{MARKS[r.state]}</g>
             </svg>
             <div>
-              <div className="live-label">{r.label}</div>
-              <div className="live-need">{r.need}</div>
-              {r.found && <div className="live-found num">{r.found}</div>}
+              <div className="live-label">{t(r.labelKey)}</div>
+              <div className="live-need">{text(r.need)}</div>
+              {r.found && <div className="live-found num">{text(r.found)}</div>}
             </div>
           </li>
         ))}
       </ul>
-      <p className="live-note">Quick hints as you type. The full check also looks the person up in the identity registry.</p>
+      <p className="live-note">{t('live.note')}</p>
     </section>
   );
 }
