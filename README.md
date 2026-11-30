@@ -1,8 +1,5 @@
 # SchemeCheck: Pre-Submission Checker for Welfare Applications
 
-> **Dropset `hackathon-final`.** 
-SOP section 8 rejects leftover placeholders.
-
 ## Team
 - **Team name:** Dropset
 - **Members:** Saransh Yadav, Akash Singh Baghel, Bharat
@@ -13,7 +10,13 @@ People applying for government welfare schemes (pensions, scholarships, subsidie
 
 **Who is affected:** applicants (especially elderly, low-literacy and rural people), caseworkers handling applications that were never going to pass, and help-desk or NGO volunteers who fill in forms for others.
 
-Full framing, including what is evidence and what is assumption: [`docs/problem.md`](docs/problem.md).
+Full framing, including what is evidence and what is assumption: [`docs/01-problem-framing.md`](docs/01-problem-framing.md).
+
+**Parked candidates:**
+- *Reviewer first-pass checks.* Parked because it needs real review workflows we do not have. Next: interview reviewers and re-use the rules engine to pre-sort a queue.
+- *Post-submission communication.* Parked because it depends on status data from systems we do not have. Next: map the status events and draft messages with the same verify-then-fallback pattern.
+
+Reasons and evidence are in the problem framing document.
 
 ## 2. Solution summary
 SchemeCheck checks an application before it is submitted.
@@ -21,12 +24,12 @@ SchemeCheck checks an application before it is submitted.
 1. The applicant enters their details and ticks the documents they have.
 2. **Validation** rejects malformed input, such as a 10-digit ID or a negative income.
 3. A **deterministic rules engine** checks eligibility and the required documents against the scheme's rules, which are stored as JSON.
-4. A **RAG (Retrieval-Augmented Generation) explainer** finds the relevant passages in the scheme's policy text. Grok then rewrites the engine's verdict in plain language, citing the exact policy clause.
+4. A **RAG (Retrieval-Augmented Generation) explainer** finds the relevant passages in the scheme's policy text. Gemini then rewrites the engine's verdict in plain language, citing the exact policy clause.
 5. The result is either **"Ready to submit"** or **a list of what to fix and why**. The application and its status are saved.
 
 > **Design principle:** the rules engine decides; the AI only explains. The LLM can never change a verdict. This keeps eligibility decisions deterministic, testable and auditable.
 
-Architecture and user journey: [`docs/design.md`](docs/design.md).
+Architecture and user journey: [`docs/02-design.md`](docs/02-design.md), and the AI details in [`docs/ai-design-note.md`](docs/ai-design-note.md).
 
 ```
 React form ─► Express API ─► Zod validation ──fail──► 400 + field errors
@@ -51,15 +54,15 @@ React form ─► Express API ─► Zod validation ──fail──► 400 + fi
 | Rules engine | Plain JavaScript reading `server/rules/schemes.json` |
 | RAG embeddings | `@xenova/transformers` (`all-MiniLM-L6-v2`), run locally with no API key |
 | RAG retrieval | Cosine similarity in Node over the chunks stored in MongoDB |
-| LLM | Google Gemini (`gemini-3.8-flash`) |
+| LLM | Google Gemini (`gemini-2.5-flash` by default, set with `GEMINI_MODEL`) |
 | Tests | Vitest, Supertest, mongodb-memory-server |
 
 ## 4. Setup and run
 **Prerequisites:** Node.js 20+, and MongoDB 7 running locally (or `docker run -d -p 27017:27017 mongo:7`).
 
 ```bash
-git clone https://github.com/<user>/<repo>.git
-cd <repo>
+git clone https://github.com/akash-singh-baghel/dropset_hcl_hackathon.git
+cd dropset_hcl_hackathon
 npm install                 # installs root, client and server dependencies
 cp .env.example .env        # then edit the values (Windows: copy .env.example .env)
 npm run ingest              # chunks and embeds the policy docs in data/policies/ into MongoDB
@@ -78,6 +81,7 @@ npm test
 PORT=3000
 MONGO_URI=mongodb://localhost:27017/schemecheck
 GEMINI_API_KEY=your-key-here   # optional; leave empty for template mode
+GEMINI_MODEL=gemini-2.5-flash
 ```
 
 ## 5. Implemented vs. simulated or mocked
@@ -96,7 +100,7 @@ GEMINI_API_KEY=your-key-here   # optional; leave empty for template mode
 | Authentication and user accounts | ❌ Not implemented | Out of scope |
 
 ## 6. Assumptions
-- Most rejections come from **fixable paperwork or eligibility errors**, not discretionary decisions. *(An assumption, to be backed with evidence in `docs/problem.md`.)*
+- Most rejections come from **fixable paperwork or eligibility errors**, not discretionary decisions. *(An assumption, to be validated; see `docs/01-problem-framing.md`.)*
 - Applicants, or the volunteers helping them, can use a web form in English.
 - Scheme eligibility can be expressed as **explicit rules** (age, income, residency, required documents).
 - A real deployment would have API access to identity and income registries; we mock them.
@@ -115,7 +119,7 @@ GEMINI_API_KEY=your-key-here   # optional; leave empty for template mode
 ## 8. Tests
 `npm test` runs:
 
-| Test | Path |
+| Test | Kind |
 |---|---|
 | Eligible applicant with all documents → `ready` | Normal path |
 | Missing income certificate → `not_ready` with reason `MISSING_DOC` | Off-path |
@@ -124,6 +128,9 @@ GEMINI_API_KEY=your-key-here   # optional; leave empty for template mode
 | Applicant ID not in the mock registry → `IDENTITY_NOT_FOUND` | Off-path (missing information) |
 | LLM unavailable → template explanation still returned | Off-path (dependency failure) |
 | RAG retrieval returns the expected policy chunk for a reason code | Unit |
+| Applicant text in the name field never reaches the LLM prompt, and a reply that contradicts the verdict is rejected | Off-path (prompt injection) |
+| LLM output that is not JSON, has wrong codes or contains a link is rejected | Off-path (unsafe output) |
+| Name with different case and punctuation still matches | Off-path (ambiguous input) |
 
 ## 9. Repository layout
 ```
@@ -136,7 +143,8 @@ server/
   mocks/           identityRegistry.json (synthetic)
   tests/           Vitest + Supertest
 data/policies/     fictional scheme policy texts (RAG source)
-docs/              problem.md, design.md
+docs/              01-problem-framing.md, 02-design.md, ai-design-note.md, 04-test-summary.md, diagrams/
+explainer.html     walk-through of every part of the code
 .env.example
 .gitignore
 ```
@@ -144,4 +152,4 @@ docs/              problem.md, design.md
 ## 10. Data and security
 - No secrets are committed. `.env` is git-ignored; only `.env.example` with placeholder values is included.
 - Only synthetic data is used, in the repository and in all demo inputs.
-- Applicant data sent to Claude contains only the reason codes and the retrieved policy text, **never names or ID numbers**.
+- Applicant data sent to the LLM contains only the reason codes and the retrieved policy text, **never names or ID numbers**.
