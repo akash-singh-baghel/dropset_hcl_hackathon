@@ -5,6 +5,7 @@ const reasonSchema = new mongoose.Schema(
   { _id: false }
 );
 
+
 const applicationSchema = new mongoose.Schema(
   {
     schemeId: { type: String, required: true, index: true },
