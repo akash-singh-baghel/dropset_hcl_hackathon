@@ -22,4 +22,10 @@ async function request(path, options) {
   return body;
 }
 
-
+export const api = {
+  schemes: () => request('/schemes'),
+  samples: () => request('/samples'),
+  applications: () => request('/applications'),
+  check: (application) => request('/applications/check', { method: 'POST', body: JSON.stringify(application) }),
+  submit: (id) => request(`/applications/${id}/submit`, { method: 'POST' })
+};
