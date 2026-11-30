@@ -66,7 +66,7 @@ cd dropset_hcl_hackathon
 npm install                 # installs root, client and server dependencies
 cp .env.example .env        # then edit the values (Windows: copy .env.example .env)
 npm run ingest              # chunks and embeds the policy docs in data/policies/ into MongoDB
-npm run dev                 # API on http://localhost:3000, UI on http://localhost:5173
+npm run dev                 # API on http://localhost:3000 (change with PORT in .env), UI on http://localhost:5173
 ```
 
 **Run the tests** (no MongoDB or API key needed; they use an in-memory database and a mocked LLM):

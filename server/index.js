@@ -1,9 +1,13 @@
-import 'dotenv/config';
+import { config } from 'dotenv';
+import { fileURLToPath } from 'node:url';
 import mongoose from 'mongoose';
 import { createApp } from './app.js';
 import { defaultEmbedder } from './rag/embed.js';
 import { createGeminiClient } from './rag/llm.js';
 import { PolicyChunk } from './models/index.js';
+
+// npm runs workspace scripts from server/, so point dotenv at the root .env explicitly.
+config({ path: fileURLToPath(new URL('../.env', import.meta.url)) });
 
 const port = Number(process.env.PORT ?? 3000);
 await mongoose.connect(process.env.MONGO_URI ?? 'mongodb://localhost:27017/schemecheck');

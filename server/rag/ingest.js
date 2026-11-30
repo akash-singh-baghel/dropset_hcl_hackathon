@@ -31,7 +31,7 @@ export async function ingest(embedder, dir = POLICY_DIR) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  await import('dotenv/config');
+  (await import('dotenv')).config({ path: fileURLToPath(new URL('../../.env', import.meta.url)) });
   await mongoose.connect(process.env.MONGO_URI ?? 'mongodb://localhost:27017/schemecheck');
   const embedder = await defaultEmbedder();
   const n = await ingest(embedder);
