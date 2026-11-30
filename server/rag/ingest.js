@@ -7,10 +7,14 @@ import { defaultEmbedder } from './embed.js';
 
 const POLICY_DIR = fileURLToPath(new URL('../../data/policies/', import.meta.url));
 
-/** One chunk per "[ID] text" clause line. Clause ids are what the rules engine cites. */
+/**
+ * One chunk per "[ID] text" clause line. Clause ids are what the rules engine cites.
+ * Splits on \r?\n because Git for Windows checks files out with CRLF endings, and a
+ * trailing \r would stop every clause matching (giving zero chunks).
+ */
 export function parsePolicy(schemeId, raw) {
   return raw
-    .split('\n')
+    .split(/\r?\n/)
     .map((line) => line.match(/^\[([A-Z]+-\d+)\]\s+(.+)$/))
     .filter(Boolean)
     .map(([, clauseId, text]) => ({ schemeId, clauseId, text }));

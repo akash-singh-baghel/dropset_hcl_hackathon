@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { SCHEMES } from '../rules/engine.js';
 import { hashEmbedder } from '../rag/embed.js';
 import { retrieve } from '../rag/retrieve.js';
+import { parsePolicy } from '../rag/ingest.js';
 import { RULES_FOR_CODES } from './ragRules.js';
 import { startDb } from './helpers.js';
 
@@ -22,5 +23,18 @@ describe('policy retrieval', () => {
   it('never returns chunks from another scheme', async () => {
     const hits = await retrieve(hashEmbedder, 'merit-scholarship', 'income limit', 10);
     expect(hits.every((h) => h.clauseId.startsWith('MSC-'))).toBe(true);
+  });
+});
+
+describe('policy parsing', () => {
+  it('reads the same clauses from LF and CRLF (Windows) files', () => {
+    const lf = '# Title\n[ABC-1] First clause.\n[ABC-2] Second clause.\n';
+    const crlf = lf.replace(/\n/g, '\r\n');
+    const expected = [
+      { schemeId: 's', clauseId: 'ABC-1', text: 'First clause.' },
+      { schemeId: 's', clauseId: 'ABC-2', text: 'Second clause.' }
+    ];
+    expect(parsePolicy('s', lf)).toEqual(expected);
+    expect(parsePolicy('s', crlf)).toEqual(expected);
   });
 });
