@@ -1,4 +1,4 @@
-# Farm Input Subsidy (fictional scheme, synthetic text)
+# Farm Input Subsidy (fictional scheme, synthetic text, validation)
 [FIS-1] Purpose. The Farm Input Subsidy lowers the cost of seed and fertiliser for small farming households.
 [FIS-2] Age. An applicant must be at least 18 years old on the date of application. Applicants younger than 18 are not eligible.
 [FIS-3] Income. Annual household income must not exceed 200,000. An income above this limit makes the applicant ineligible.
