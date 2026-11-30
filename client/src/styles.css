@@ -160,7 +160,7 @@ input:not([type='checkbox']):not([type='range']), select {
 }
 @media (hover: hover) and (pointer: fine) { input:not([type='checkbox']):not([type='range']):hover, select:hover { border-color: var(--muted); } }
 .field input:focus, .field select:focus { border-color: var(--accent); outline-offset: 0; }
-input[aria-invalid='true'], select[aria-invalid='true'] { border-color: var(--bad); animation: nudge 240ms var(--ease-out); }
+input[aria-invalid='true'][aria-invalid], select[aria-invalid='true'][aria-invalid] { border-color: var(--bad) !important; animation: nudge 240ms var(--ease-out); }
 @keyframes nudge { 20% { transform: translateX(-4px); } 50% { transform: translateX(3px); } 80% { transform: translateX(-1px); } }
 .hint, .error { font-size: 15px; line-height: 1.4; }
 .hint { color: var(--muted); }
@@ -371,7 +371,7 @@ tbody tr:first-child td { border-top: 0; }
   .tracker::before { display: none; }
 }
 /* Phone: the sidebar folds into a top bar; the nav stays one tap away */
-@media (max-width: 760px) {
+@media (max-width: 900px) {
   .shell { grid-template-columns: minmax(0, 1fr); }
   .sidebar { position: static; height: auto; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 14px 16px; border-right: 0; border-bottom: 1px solid var(--line); }
   .sidebar nav { flex-direction: row; gap: 6px; width: 100%; }
@@ -381,10 +381,14 @@ tbody tr:first-child td { border-top: 0; }
   .nav-item svg { display: none; }
   .sidebar-note { display: none; }
   .canvas { padding: 20px 16px 56px; }
+  .side { scroll-margin-top: 12px; }
+  .title-row .btn { display: none; }
+}
+/* Small phones: single-column form and tighter type */
+@media (max-width: 640px) {
   h1 { font-size: 28px; }
   .hero { padding: 26px 22px; border-radius: 16px; }
   .tracker-step { font-size: 16px; }
-  .title-row .btn { display: none; }
   .grid-2, .docs, .tiles { grid-template-columns: minmax(0, 1fr); }
   .form { padding: 0 18px 24px; }
   .result { padding: 22px 18px; }

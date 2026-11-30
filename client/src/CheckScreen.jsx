@@ -84,10 +84,16 @@ export default function CheckScreen({ catalog, onOpenSaved }) {
     setSubmitError(null);
     try {
       setResult(await api.check(toPayload(form)));
+      // Below 1180px the result sits under the form, so bring it into view.
+      if (window.matchMedia('(max-width: 1180px)').matches) {
+        requestAnimationFrame(() => document.getElementById('result-area')?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }));
+      }
     } catch (err) {
       setResult(null);
       setErrors(err.fields);
       setFormError(err.message);
+      // Take the person to the first problem instead of leaving it off screen.
+      requestAnimationFrame(() => document.querySelector('[aria-invalid="true"]')?.focus());
     } finally {
       setChecking(false);
     }
@@ -260,7 +266,7 @@ export default function CheckScreen({ catalog, onOpenSaved }) {
           </div>
         </form>
 
-        <div className="side">
+        <div className="side" id="result-area">
           <ResultPanel
             result={result}
             catalog={catalog}

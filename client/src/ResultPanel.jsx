@@ -83,10 +83,10 @@ export default function ResultPanel({ result, catalog, checking, submitting, sub
       )}
       {submitError && <p className="banner banner-bad" role="alert">{submitError}</p>}
 
-      <p className="result-foot">
+      {!submitted && <p className="result-foot">
         {result.explanation.mode === 'ai' ? 'Wording by an AI model. The result comes from the rules, not the model.' : 'Template wording. The result comes from the rules.'}
         {result.explanation.fallbackReason && <> The AI wording was not used ({result.explanation.fallbackReason}).</>}
-      </p>
+      </p>}
     </aside>
   );
 }

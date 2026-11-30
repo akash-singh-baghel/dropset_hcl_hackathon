@@ -256,7 +256,7 @@ svg .mut{fill:var(--muted);font-size:12px}
   </ul>
   Everything above is switched off or reduced under <code>prefers-reduced-motion</code>.</li>
 <li><strong>Browser surfaces themed:</strong> text selection, caret colour, scrollbars and focus rings use the palette. Dark mode follows the system setting.</li>
-<li><strong>Phone:</strong> the sidebar folds into a top bar and the form becomes one column.</li>
+<li><strong>Screen sizes:</strong> below 1180px the result sits under the form and scrolls into view after a check; below 900px the sidebar folds into a top bar; below 640px the form is one column. When a check is rejected, focus jumps to the first invalid field.</li>
 </ul>
 <p>The taste-skill linter and inspector (app mode) report 0 failures and 0 warnings on the built client at 1440, 768 and 390 pixels. The inspector needs Node 22, which is installed separately from the Node 20 used by the project.</p>
 
