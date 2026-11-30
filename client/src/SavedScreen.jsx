@@ -21,7 +21,7 @@ export default function SavedScreen({ catalog }) {
       <header className="title-row">
         <div>
           <h1>Saved applications</h1>
-          <p className="lede">Every check is saved. Only applications that were ready could be submitted. Select a row to see what was found.</p>
+          
         </div>
         <button className="btn btn-ghost" onClick={load} type="button">Refresh</button>
       </header>
