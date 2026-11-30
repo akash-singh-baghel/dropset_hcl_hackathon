@@ -20,7 +20,7 @@ function Reason({ reason, item, index }) {
   );
 }
 
-export default function ResultPanel({ result, catalog, scheme: picked, checking, submitting, submitError, onSubmit }) {
+export default function ResultPanel({ result, catalog, checking, submitting, submitError, onSubmit }) {
   if (checking) {
     return (
       <aside className="result" aria-live="polite" aria-busy="true">
@@ -41,21 +41,6 @@ export default function ResultPanel({ result, catalog, scheme: picked, checking,
       <aside className="result result-empty" aria-live="polite">
         <h2>{checking ? 'Checking…' : 'No result yet'}</h2>
         <p>{checking ? 'Applying the scheme rules.' : 'Fill in the form, or pick a sample, then check the application. The result and what to fix appear here.'}</p>
-        {picked && catalog && (
-          <div className="rules">
-            <h3>{picked.name} rules</h3>
-            <dl>
-              <dt>Age</dt>
-              <dd className="num">{picked.maxAge ? `${picked.minAge} to ${picked.maxAge}` : `${picked.minAge} or over`}</dd>
-              <dt>Income</dt>
-              <dd className="num">Up to {new Intl.NumberFormat('en-IN').format(picked.maxIncome)} a year</dd>
-              <dt>Residency</dt>
-              <dd className="num">{picked.minResidencyYears} years or more</dd>
-              <dt>Documents</dt>
-              <dd>{picked.requiredDocuments.map((d) => catalog.documents[d]).join(', ')}</dd>
-            </dl>
-          </div>
-        )}
       </aside>
     );
   }
@@ -67,7 +52,7 @@ export default function ResultPanel({ result, catalog, scheme: picked, checking,
   const fixCount = result.reasons.length;
 
   return (
-    <aside className="result" aria-live="polite" key={result.id + result.status}>
+    <aside className="result" data-tone={submitted ? 'good' : v.tone} aria-live="polite" key={result.id + result.status}>
       <div className={`verdict-row verdict-${v.tone}`}>
         <VerdictGlyph tone={submitted ? 'good' : v.tone} pulse={submitted} />
         <h2 className="verdict">{submitted ? 'Submitted' : v.label}</h2>

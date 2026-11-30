@@ -229,6 +229,7 @@ svg .mut{fill:var(--muted);font-size:12px}
 <tr><td><code>ResultPanel.jsx</code></td><td>Verdict, what to fix, policy citations, submit button. Before a check it shows the selected scheme's rules instead</td></tr>
 <tr><td><code>SavedScreen.jsx</code></td><td>Table of saved applications with result and status. Rows expand to show findings. Loading, error and empty states</td></tr>
 <tr><td><code>api.js</code></td><td>fetch wrapper. <code>ApiError</code> carries the server's field errors</td></tr>
+<tr><td><code>LiveRules.jsx</code></td><td>The "rules at a glance" panel. Each row (age, income, residency, documents, certificate) flips between idle, met, not met and partly met as the form is filled in. These are quick hints from the scheme limits; the server's full check also looks the person up in the registry</td></tr>
 <tr><td><code>format.js</code>, <code>Icons.jsx</code></td><td>Date and number formatting, verdict labels, the drawn icons and product mark</td></tr>
 <tr><td><code>styles.css</code></td><td>All styling, built on design tokens in <code>:root</code></td></tr>
 </tbody></table>
@@ -239,7 +240,8 @@ svg .mut{fill:var(--muted);font-size:12px}
 <ul>
 <li><strong>One question first:</strong> the biggest thing on the result is the verdict, the answer to "can this be submitted?". The next thing is what to fix.</li>
 <li><strong>Colour on meaning only:</strong> one green accent for the main action and the "ready" state, amber for fixable, red for ineligible. Surfaces are flat and separated by 1px lines. No gradients, no shadows, no icon-topped cards.</li>
-<li><strong>Type:</strong> Public Sans Variable, self-hosted through <code>@fontsource</code> so it works offline. Tabular numerals on figures.</li>
+<li><strong>Type:</strong> Public Sans Variable, self-hosted through <code>@fontsource</code> so it works offline. Body text is 17px, inputs and buttons are 50px tall at 17px, the page title is 32px and the verdict is 38px. Tabular numerals on figures.</li>
+<li><strong>Interactive controls:</strong> a flat accent hero holds the title, the sample buttons and a live tracker (fill in, rules decide, plain words explain) that advances as the check runs. Schemes are chosen from three large tiles. Income has a slider with the scheme limit marked on it, and the bar turns red past the limit. Residency has a stepper. Age, income, residency and the certificate date give a live hint under the field. The result panel takes the colour of the verdict.</li>
 <li><strong>Motion:</strong> every animation answers a question the user has, stays under about 300 ms, uses the ease-out curve <code>cubic-bezier(.23,1,.32,1)</code> and moves only <code>transform</code> and <code>opacity</code> (or draws SVG strokes). What exists:
   <ul>
   <li><em>Sidebar:</em> one pill slides to the active item; switching screens fades the new one in.</li>

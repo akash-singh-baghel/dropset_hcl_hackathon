@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api } from './api.js';
+import { liveChecks } from './format.js';
+import LiveRules from './LiveRules.jsx';
 import ResultPanel from './ResultPanel.jsx';
 
 const EMPTY = {
@@ -26,12 +28,15 @@ const fromSample = (a) => ({
   incomeCertificateIssuedOn: a.incomeCertificateIssuedOn ?? ''
 });
 
-function Field({ id, label, hint, error, children }) {
+const STAGES = ['Fill in the details', 'Rules decide', 'Plain words explain'];
+
+function Field({ id, label, hint, error, live, children }) {
   return (
     <div className="field">
       <label htmlFor={id}>{label}</label>
       {children}
-      {hint && !error && <p className="hint" id={`${id}-hint`}>{hint}</p>}
+      {live && !error && <p className={`hint hint-live hint-${live.state}`} key={live.text}>{live.text}</p>}
+      {hint && !error && !live && <p className="hint" id={`${id}-hint`}>{hint}</p>}
       {error && <p className="error" id={`${id}-error`}>{error}</p>}
     </div>
   );
@@ -54,7 +59,11 @@ export default function CheckScreen({ catalog, onOpenSaved }) {
   }, [catalog, form.schemeId]);
 
   const scheme = useMemo(() => catalog?.schemes.find((s) => s.id === form.schemeId), [catalog, form.schemeId]);
+  const rows = useMemo(() => liveChecks(scheme, form, catalog?.documents ?? {}), [scheme, form, catalog]);
+  const live = Object.fromEntries(rows.map((r) => [r.id, r]));
+
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
+  const setValue = (key, value) => setForm((f) => ({ ...f, [key]: String(value) }));
   const aria = (key, hint) => ({
     id: key,
     'aria-invalid': errors[key] ? true : undefined,
@@ -105,8 +114,6 @@ export default function CheckScreen({ catalog, onOpenSaved }) {
   }
 
   const showCertDate = form.documents.includes('income_certificate');
-
-  // Progress is only a nudge: which details are filled in. The server still validates everything.
   const steps = [
     form.name.trim().length >= 2,
     /^\d{12}$/.test(form.nationalId),
@@ -117,25 +124,39 @@ export default function CheckScreen({ catalog, onOpenSaved }) {
     ...(showCertDate ? [Boolean(form.incomeCertificateIssuedOn)] : [])
   ];
   const done = steps.filter(Boolean).length;
+  const stage = result ? 3 : checking ? 1 : 0;
+
+  // Companion controls for income and residency
+  const sliderMax = scheme ? Math.ceil((scheme.maxIncome * 2) / 10000) * 10000 : 100000;
+  const incomeNum = form.annualIncome === '' ? 0 : Number(form.annualIncome);
+  const over = scheme && form.annualIncome !== '' && incomeNum > scheme.maxIncome;
+  const years = form.residencyYears === '' ? 0 : Number(form.residencyYears);
+  const hint = (r) => (r && r.state !== 'idle' ? { state: r.state, text: r.state === 'ok' ? `${r.found}. Meets the rule.` : `${r.found}. Needs ${r.need.toLowerCase()}.` } : null);
 
   return (
     <>
-      <header className="title-row">
-        <div>
+      <header className="hero">
+        <div className="hero-copy">
           <h1>Check an application</h1>
           <p className="lede">Find what would stop an application before it is submitted, so it is not rejected weeks later.</p>
+          <div className="samples" role="group" aria-label="Start from a sample applicant">
+            <span className="samples-label">Try a sample</span>
+            {samples.map((s) => (
+              <button key={s.label} type="button" className="chip-btn" title={s.hint} onClick={() => loadSample(s)}>
+                {s.label}
+              </button>
+            ))}
+          </div>
         </div>
-        <button className="btn btn-ghost" onClick={onOpenSaved} type="button">Saved applications</button>
+        <ol className="tracker" aria-label="How a check works">
+          {STAGES.map((label, i) => (
+            <li key={label} className="tracker-step" data-state={i < stage ? 'done' : i === stage ? 'active' : 'todo'}>
+              <span className="tracker-node" aria-hidden="true" />
+              <span className="tracker-label">{label}</span>
+            </li>
+          ))}
+        </ol>
       </header>
-
-      <div className="samples" role="group" aria-label="Start from a sample applicant">
-        <span className="samples-label">Try a sample</span>
-        {samples.map((s) => (
-          <button key={s.label} type="button" className="chip-btn" title={s.hint} onClick={() => loadSample(s)}>
-            {s.label}
-          </button>
-        ))}
-      </div>
 
       <div className="split">
         <form className="form" onSubmit={onCheck} noValidate aria-label="Application details">
@@ -148,13 +169,21 @@ export default function CheckScreen({ catalog, onOpenSaved }) {
               <div className="progress-fill" style={{ transform: `scaleX(${done / steps.length})` }} />
             </div>
           </div>
+
           <section>
             <h2>Scheme</h2>
-            <Field id="schemeId" label="Which scheme is this for?" hint={scheme?.summary} error={errors.schemeId}>
-              <select {...aria('schemeId', true)} value={form.schemeId} onChange={set('schemeId')} disabled={!catalog}>
-                {catalog?.schemes.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-              </select>
-            </Field>
+            <div className="tiles" role="radiogroup" aria-label="Which scheme is this for?">
+              {catalog?.schemes.map((s) => (
+                <button
+                  key={s.id} type="button" role="radio" aria-checked={s.id === form.schemeId}
+                  className="tile" onClick={() => setForm((f) => ({ ...f, schemeId: s.id }))}
+                >
+                  <span className="tile-name">{s.name}</span>
+                  <span className="tile-sub">{s.summary}</span>
+                </button>
+              ))}
+            </div>
+            {errors.schemeId && <p className="error">{errors.schemeId}</p>}
           </section>
 
           <section key={`a${flash}`} className={flash ? 'flash' : undefined}>
@@ -166,15 +195,32 @@ export default function CheckScreen({ catalog, onOpenSaved }) {
               <Field id="nationalId" label="ID number" hint="12 digits" error={errors.nationalId}>
                 <input {...aria('nationalId', true)} value={form.nationalId} onChange={set('nationalId')} inputMode="numeric" maxLength={14} autoComplete="off" className="num" />
               </Field>
-              <Field id="dateOfBirth" label="Date of birth" error={errors.dateOfBirth}>
+              <Field id="dateOfBirth" label="Date of birth" error={errors.dateOfBirth} live={hint(live.age)}>
                 <input {...aria('dateOfBirth')} type="date" value={form.dateOfBirth} onChange={set('dateOfBirth')} />
               </Field>
-              <Field id="residencyYears" label="Years in the scheme area" hint={scheme && `${scheme.minResidencyYears} or more needed`} error={errors.residencyYears}>
-                <input {...aria('residencyYears', true)} type="number" min="0" step="1" value={form.residencyYears} onChange={set('residencyYears')} className="num" />
+              <Field id="residencyYears" label="Years in the scheme area" hint={scheme && `${scheme.minResidencyYears} or more needed`} error={errors.residencyYears} live={hint(live.residency)}>
+                <div className="stepper">
+                  <button type="button" className="step-btn" aria-label="One year less" disabled={years <= 0} onClick={() => setValue('residencyYears', Math.max(0, years - 1))}>
+                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M3.5 8h9" /></svg>
+                  </button>
+                  <input {...aria('residencyYears', true)} type="number" min="0" step="1" value={form.residencyYears} onChange={set('residencyYears')} className="num" />
+                  <button type="button" className="step-btn" aria-label="One year more" onClick={() => setValue('residencyYears', years + 1)}>
+                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M3.5 8h9M8 3.5v9" /></svg>
+                  </button>
+                </div>
               </Field>
-              <Field id="annualIncome" label="Annual household income" hint={scheme && `Limit is ${new Intl.NumberFormat('en-IN').format(scheme.maxIncome)}`} error={errors.annualIncome}>
+              <div className="field field-wide">
+                <label htmlFor="annualIncome">Annual household income</label>
                 <input {...aria('annualIncome', true)} type="number" min="0" step="1" value={form.annualIncome} onChange={set('annualIncome')} className="num" />
-              </Field>
+                <div className="slider" data-over={over || undefined}>
+                  <div className="slider-track"><div className="slider-fill" style={{ transform: `scaleX(${Math.min(incomeNum / sliderMax, 1)})` }} /></div>
+                  {scheme && <span className="slider-limit" style={{ left: `${(scheme.maxIncome / sliderMax) * 100}%` }} aria-hidden="true"><span>Limit {new Intl.NumberFormat('en-IN').format(scheme.maxIncome)}</span></span>}
+                  <input type="range" min="0" max={sliderMax} step="1000" value={Math.min(incomeNum, sliderMax)} onChange={(e) => setValue('annualIncome', e.target.value)} aria-label="Adjust annual household income" tabIndex={-1} />
+                </div>
+                {errors.annualIncome ? <p className="error" id="annualIncome-error">{errors.annualIncome}</p>
+                  : live.income?.state !== 'idle' && live.income ? <p className={`hint hint-live hint-${live.income.state}`} key={live.income.state}>{live.income.state === 'ok' ? 'Within the income limit.' : `Above the limit of ${new Intl.NumberFormat('en-IN').format(scheme.maxIncome)}.`}</p>
+                  : <p className="hint">Drag the bar or type the amount</p>}
+              </div>
             </div>
           </section>
 
@@ -185,7 +231,7 @@ export default function CheckScreen({ catalog, onOpenSaved }) {
               {scheme?.requiredDocuments.map((docId) => (
                 <label key={docId} className="check">
                   <input type="checkbox" checked={form.documents.includes(docId)} onChange={() => toggleDoc(docId)} />
-                  <svg className="check-box" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" fill="none" strokeLinecap="round" strokeLinejoin="round">
+                  <svg className="check-box" width="22" height="22" viewBox="0 0 20 20" aria-hidden="true" fill="none" strokeLinecap="round" strokeLinejoin="round">
                     <rect className="check-frame" x="1" y="1" width="18" height="18" rx="5" />
                     <path className="check-tick" d="M5.5 10.5l3 3 6-7" pathLength="1" />
                   </svg>
@@ -195,7 +241,7 @@ export default function CheckScreen({ catalog, onOpenSaved }) {
             </fieldset>
             {errors.documents && <p className="error" id="documents-error">{errors.documents}</p>}
             {showCertDate && (
-              <Field id="incomeCertificateIssuedOn" label="Income certificate issue date" hint="The date printed on the certificate" error={errors.incomeCertificateIssuedOn}>
+              <Field id="incomeCertificateIssuedOn" label="Income certificate issue date" hint="The date printed on the certificate" error={errors.incomeCertificateIssuedOn} live={hint(live.cert)}>
                 <input {...aria('incomeCertificateIssuedOn', true)} type="date" value={form.incomeCertificateIssuedOn} onChange={set('incomeCertificateIssuedOn')} />
               </Field>
             )}
@@ -210,18 +256,21 @@ export default function CheckScreen({ catalog, onOpenSaved }) {
             <button className="btn btn-ghost" type="button" onClick={() => { setForm({ ...EMPTY, schemeId: form.schemeId }); setErrors({}); setFormError(null); setResult(null); }}>
               Clear
             </button>
+            <button className="btn btn-quiet" type="button" onClick={onOpenSaved}>Saved applications</button>
           </div>
         </form>
 
-        <ResultPanel
-          result={result}
-          catalog={catalog}
-          scheme={scheme}
-          checking={checking}
-          submitting={submitting}
-          submitError={submitError}
-          onSubmit={onSubmitApplication}
-        />
+        <div className="side">
+          <ResultPanel
+            result={result}
+            catalog={catalog}
+            checking={checking}
+            submitting={submitting}
+            submitError={submitError}
+            onSubmit={onSubmitApplication}
+          />
+          <LiveRules scheme={scheme} rows={rows} />
+        </div>
       </div>
     </>
   );
