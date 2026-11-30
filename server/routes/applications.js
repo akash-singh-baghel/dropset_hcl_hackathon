@@ -26,7 +26,6 @@ export function applicationsRouter({ embedder, llm, auth, now = () => new Date()
   const r = Router();
   const badId = (req, res) => !mongoose.isValidObjectId(req.params.id) && res.status(400).json({ error: 'Invalid application id' });
 
-  // Reference data holds no personal information, so it needs no session.
   r.get('/schemes', (_req, res) => {
     res.json({ documents: DOCUMENT_LABELS, schemes: SCHEMES.map(({ clauses, ...s }) => s) });
   });
@@ -40,9 +39,9 @@ export function applicationsRouter({ embedder, llm, auth, now = () => new Date()
       return res.status(201).json(auth.issue('reviewer'));
     }
     res.status(400).json({ error: 'Role must be applicant or reviewer' });
-  });
+  }
+  );
 
-  // Applicants see their own checks. Reviewers see what has been submitted, read-only.
   r.get('/applications', auth.need('applicant', 'reviewer'), async (req, res) => {
     const filter = req.session.role === 'reviewer' ? { status: 'submitted' } : { ownerId: req.session.cid };
     const docs = await Application.find(filter).sort({ createdAt: -1 }).limit(50).lean();
@@ -57,7 +56,6 @@ export function applicationsRouter({ embedder, llm, auth, now = () => new Date()
     res.json(toDto(doc));
   });
 
-  // Every earlier check of the same person and scheme, oldest first, so a recheck can show what changed.
   r.get('/applications/:id/history', auth.need('applicant'), async (req, res) => {
     if (badId(req, res)) return;
     const doc = await Application.findById(req.params.id).lean();
